@@ -1,0 +1,13 @@
+{
+  "name": "parcelle-sure",
+  "version": "0.1.0",
+  "description": "Parcelle Sûre — Check Before You Buy Land in Mali. Deterministic land-law rules engine (Mali) for an open agentic website.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build:rules": "node scripts/build-rules.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}
