@@ -1,0 +1,776 @@
+{
+  "name": "droit-foncier-mali-en-regles",
+  "title": {
+    "fr": "Droit foncier Mali en règles",
+    "en": "Mali Land Law as Rules"
+  },
+  "version": "1.0.0",
+  "updated": "2026-12-23",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Parcelle Sûre — Pascal N'teundjeu (PasKing2004), https://github.com/PasKing2004/Parcelle-Fiable",
+  "disclaimer": {
+    "fr": "Ces règles aident à repérer des signaux d'alerte avant l'achat d'un terrain. Ce n'est pas un avis juridique. La décision finale revient à un notaire et aux services des Domaines et du Cadastre.",
+    "en": "These rules help spot warning signs before buying land. This is not legal advice. The final decision belongs to a notary and to the Domaines et Cadastre offices."
+  },
+  "scope": "Terrains urbains à usage d'habitation, District de Bamako et cercle de Kati (Mali).",
+  "cutoff_date": "2020-12-24",
+  "cutoff_note": {
+    "fr": "Date de l'ordonnance n°2020-014/PT-RM du 24 décembre 2020 (publiée au Journal officiel du 28 décembre 2020). Un titre provisoire daté de ce jour ou après est traité comme délivré après la réforme. La date exacte d'entrée en vigueur reste à confirmer par un juriste.",
+    "en": "Date of Ordinance No. 2020-014/PT-RM of 24 December 2020 (Official Journal, 28 December 2020). A provisional title dated on or after that day is treated as issued after the reform. The exact entry-into-force date should be confirmed by a lawyer."
+  },
+  "severity_order": ["VERT", "ORANGE", "ROUGE"],
+  "input_fields": {
+    "type_document": "titre_foncier | permis_occuper | lettre_attribution | cuh | crh | concession_urbaine | concession_rurale | notification | attestation_vente | convention_vente | acte_coutumier | autre | inconnu",
+    "date_document": "date de délivrance : AAAA-MM-JJ, JJ/MM/AAAA ou AAAA",
+    "signataire": "domaines | notaire | gouverneur | maire | prefet | sous_prefet | chef_village | chef_quartier | famille_coutumiere | inconnu",
+    "original_vu": "booléen : l'acheteur a-t-il vu l'original ?",
+    "vendeur_est_titulaire": "booléen : le nom sur le document est-il celui du vendeur ?",
+    "mandat_notarie": "booléen : le vendeur a-t-il un mandat notarié du titulaire ?",
+    "jugement_heredite": "booléen : un jugement d'hérédité est-il présenté ?",
+    "titulaire_decede": "booléen : le titulaire inscrit est-il décédé ?",
+    "titre_mute_heritiers": "booléen : le titre a-t-il été muté au nom des héritiers ?",
+    "paiement_mode": "mobile_money | numero_personnel | especes | caisse_officielle | compte_notaire | virement_bancaire | cheque | inconnu",
+    "avance_avant_verification": "booléen : demande-t-on de l'argent avant la vérification ?",
+    "requisition_faite": "booléen : une réquisition aux Domaines a-t-elle été faite ?",
+    "cours_eau_type": "marigot | fleuve | cours_eau_flottable | aucun | inconnu",
+    "distance_cours_eau_m": "nombre (mètres)",
+    "zone_inondee": "booléen",
+    "ligne_haute_tension": "booléen : une ligne haute tension passe-t-elle au-dessus ou tout près ?",
+    "reserve_equipement_public": "booléen : la parcelle est-elle prévue pour une école, un marché, un espace vert ?",
+    "emprise_route": "booléen : la parcelle est-elle dans l'emprise d'une route ou d'une voie ?",
+    "lot_issu_titre_mere": "booléen : le lot est-il une part d'un titre mère ?",
+    "plan_morcellement_approuve": "booléen",
+    "surface_declaree_m2": "nombre",
+    "surface_titre_m2": "nombre",
+    "vendeur_presse": "booléen : « un autre acheteur attend », « payez aujourd'hui »",
+    "se_reclame_organisme_public": "booléen : le vendeur se présente comme l'ACI-SA, un ministère, une mairie",
+    "numeros_lots_incoherents": "booléen : les numéros de lot ne concordent pas avec ceux des voisins",
+    "voisins_autre_proprietaire": "booléen : voisins ou chef de quartier parlent d'un autre propriétaire",
+    "charges_signalees": "booléen : hypothèque, saisie ou charge mentionnée",
+    "commune": "texte libre (jamais de nom de personne ni de numéro de titre)"
+  },
+  "derived_fields": {
+    "est_provisoire": "type_document ∈ {permis_occuper, lettre_attribution, cuh, crh, concession_urbaine, concession_rurale}",
+    "ecart_surface_pct": "|surface_declaree_m2 − surface_titre_m2| / surface_titre_m2 × 100"
+  },
+  "condition_language": "Conditions use a small JSON language: {\"all\":[…]}, {\"any\":[…]}, {\"not\":{…}}, and leaf tests {\"field\":name, op:value} with op ∈ eq, ne, in, nin, lt, lte, gt, gte, is (true/false), not_true, missing. Dates are compared as ISO strings AAAA-MM-JJ.",
+  "sources": {
+    "ORD_2020_014": {
+      "title": "Ordonnance n°2020-014/PT-RM du 24 décembre 2020 portant Loi domaniale et foncière (JO de la République du Mali, 28 décembre 2020)",
+      "url": "https://faolex.fao.org/docs/pdf/mli206289.pdf"
+    },
+    "DNDC_NOTIFICATION": {
+      "title": "Direction nationale des Domaines et du Cadastre — La gestion du domaine privé des collectivités territoriales",
+      "url": "https://dndc.gouv.ml/la-gestion-du-domaine-prive-des-collectivites-territoriales"
+    },
+    "DNDC_FAQ": {
+      "title": "Direction nationale des Domaines et du Cadastre — FAQ",
+      "url": "https://dndc.gouv.ml/faq"
+    },
+    "FICHE_VERIFICATION": {
+      "title": "Démarches administratives du Mali — Vérification des titres de propriété",
+      "url": "https://demarchesadministratives.gouv.ml/verification-des-titres-de-propriete"
+    },
+    "MINISTRE_2024": {
+      "title": "L'Essor via Maliweb, 15/03/2024 — Interview du ministre Imirane Abdoulaye Touré",
+      "url": "https://www.maliweb.net/interview/mali-imirane-abdoulaye-toure-nous-exhortons-les-citoyens-a-transformer-leurs-titres-provisoires-en-titres-fonciers-3057245.html"
+    },
+    "MINISTRE_2025": {
+      "title": "Malijet, janvier 2025 — Lutte contre les litiges fonciers : les nouvelles réformes",
+      "url": "https://malijet.com/actualite-politique-au-mali/298833-lutte-contre-les-litiges-fonciers-au-mali--les-nouvelles-reforme.html"
+    },
+    "ACI_2026": {
+      "title": "L'Essor via Maliweb, 16/09/2026 — Arnaques foncières : l'ACI-SA décline toute responsabilité",
+      "url": "https://www.maliweb.net/habitationsparcelles/arnaques-foncieres-laci-sa-decline-toute-responsabilite-3119961.html"
+    },
+    "MARIGOTS_2025": {
+      "title": "Maliweb, mai 2025 — Annulation des actes d'attribution dans les lits et servitudes des marigots de Bamako",
+      "url": "https://www.maliweb.net/habitationsparcelles/annulation-des-actes-dattribution-de-parcelles-dans-les-lits-et-servitudes-des-marigots-la-demolition-des-constructions-sur-11-collecteurs-de-bamako-lancee-3105734.html"
+    },
+    "NOTAIRE_SISSOKO": {
+      "title": "Malijet — Difficultés liées à la vente d'un titre foncier : l'éclairage de Me Sissoko (notaire)",
+      "url": "https://malijet.com/lettres_ouvertes_mali/251506-difficult%C3%A9s-li%C3%A9es-%C3%A0-la-vente-d%E2%80%99un-titre-foncier-l%E2%80%99%C3%A9clairage-de-m.html"
+    },
+    "NTABACORO_2025": {
+      "title": "Sahel Tribune, juin 2025 — Site des logements sociaux de N'Tabacoro : démolition des constructions illicites",
+      "url": "https://saheltribune.com/site-des-logements-sociaux-de-ntabacoro-operation-de-demolition-des-constructions-anarchiques-et-illicites"
+    },
+    "COMMUNE_III_2020": {
+      "title": "Land Portal, 2020 — La maire de la Commune III de Bamako met en garde contre les lotissements",
+      "url": "https://landportal.org/fr/news/2020/11/mali-la-maire-de-la-commune-iii-de-bamako-met-en-garde-contre-les-lotissements"
+    },
+    "KATI_2025": {
+      "title": "Malijet, 2025 — Attributions de parcelles dans le cercle de Kati",
+      "url": "https://malijet.com/la_societe_malienne_aujourdhui/301006-attributions-de-parcelles-dans-le-cercle-de-kati--une-maison-des.html"
+    },
+    "NIAMAKORO_2024": {
+      "title": "Le Soir de Bamako, 15/08/2024 — Détournement d'une parcelle à Niamakoro-Diallobougou",
+      "url": "https://lesoirdebamako.com/2024/08/15/detournement-dune-parcelle-a-niamakoro-diallobougou-mohamed-coulibaly-technicien-topographe-condamne-a-10-ans-de-reclusion-criminelle-et-ses-coaccuses-a-05-ans-de-prison-avec-sursis/"
+    },
+    "SAFO_2018": {
+      "title": "Bamada, 2018 — La spéculation foncière fait rage à Safo et à Dialakorodji",
+      "url": "https://bamada.net/la-speculation-fonciere-fait-rage-a-safo-et-a-dialakorodji-avec-des-litiges-insolubles"
+    }
+  },
+  "checklist_items": {
+    "C_REQUISITION": {
+      "fr": "Faire faire une réquisition de vérification au Bureau des Domaines et du Cadastre du lieu (Bamako ou Kati). Coût indiqué : environ 5 000 FCFA, délai : 2 jours au plus. Selon la fiche officielle, seul le propriétaire, son mandataire ou un notaire peut la demander : exigez-la du vendeur ou passez par un notaire.",
+      "en": "Have a verification request (réquisition) filed at the local Domaines et Cadastre office (Bamako or Kati). Stated cost: about 5,000 FCFA, at most 2 days. According to the official guide, only the owner, their agent or a notary can file it: require it from the seller or go through a notary.",
+      "source": "FICHE_VERIFICATION"
+    },
+    "C_ETAT_CHARGES": {
+      "fr": "Demander l'état des charges et droits réels du titre (hypothèques, saisies, servitudes).",
+      "en": "Ask for the statement of charges and real rights on the title (mortgages, seizures, easements).",
+      "source": "ORD_2020_014"
+    },
+    "C_NOTAIRE": {
+      "fr": "Signer la vente chez un notaire et verser le prix sur son compte (séquestre), jamais en main propre.",
+      "en": "Sign the sale before a notary and pay into the notary's account (escrow), never cash in hand.",
+      "source": "NOTAIRE_SISSOKO"
+    },
+    "C_GEOMETRE": {
+      "fr": "Faire un levé contradictoire par un géomètre-expert indépendant et comparer avec le plan du titre.",
+      "en": "Have an independent licensed surveyor measure the plot and compare it with the title plan.",
+      "source": "DNDC_FAQ"
+    },
+    "C_NE_RIEN_PAYER": {
+      "fr": "Ne rien payer (ni acompte, ni « frais de dossier ») avant la réponse des Domaines.",
+      "en": "Pay nothing (no deposit, no 'file fees') before the Domaines answer.",
+      "source": "ACI_2026"
+    },
+    "C_ORIGINAL": {
+      "fr": "Exiger de voir l'original du document et la pièce d'identité du titulaire.",
+      "en": "Require the original document and the holder's ID.",
+      "source": "NIAMAKORO_2024"
+    },
+    "C_TRANSFORMATION_TF": {
+      "fr": "Demander que le titre provisoire soit d'abord transformé en titre foncier au nom du vendeur, avant la vente.",
+      "en": "Ask for the provisional title to be converted into a land title in the seller's name before the sale.",
+      "source": "MINISTRE_2024"
+    },
+    "C_HEREDITE": {
+      "fr": "Exiger le jugement d'hérédité, le mandat de tous les héritiers et la mutation du titre à leur nom avant la vente.",
+      "en": "Require the inheritance judgment, a mandate from all heirs and transfer of the title to their names before the sale.",
+      "source": "NOTAIRE_SISSOKO"
+    },
+    "C_URBANISME": {
+      "fr": "Vérifier le statut de la zone à la Direction régionale de l'Urbanisme et sur le plan de lotissement approuvé (servitudes, équipements publics, voies).",
+      "en": "Check the zone's status at the regional Urban Planning office and on the approved subdivision plan (easements, public facilities, roads).",
+      "source": "DNDC_FAQ"
+    },
+    "C_VOISINS": {
+      "fr": "Visiter le terrain avec les voisins et le chef de quartier, et demander qui en est le propriétaire.",
+      "en": "Visit the plot with neighbours and the neighbourhood chief, and ask who owns it.",
+      "source": "KATI_2025"
+    },
+    "C_CAISSE_OFFICIELLE": {
+      "fr": "Contacter l'organisme à son siège et ne payer qu'à une caisse officielle, contre quittance.",
+      "en": "Contact the organisation at its head office and pay only at an official cashier, against a receipt.",
+      "source": "ACI_2026"
+    }
+  },
+  "base_checklist": ["C_REQUISITION", "C_NE_RIEN_PAYER", "C_NOTAIRE", "C_GEOMETRE"],
+  "rules": [
+    {
+      "id": "PS-01",
+      "category": "droit",
+      "title": {"fr": "Titre foncier : la forme prévue par la loi", "en": "Land title: the form the law provides"},
+      "severity": "VERT",
+      "condition": {"field": "type_document", "eq": "titre_foncier"},
+      "condition_text": {"fr": "Le document est un titre foncier.", "en": "The document is a land title (titre foncier)."},
+      "explanation": {
+        "fr": "Le titre foncier est la forme sous laquelle la loi cède les terrains d'habitation. C'est le bon type de papier, mais il faut encore vérifier qu'il est authentique, sans charges et au nom du vendeur.",
+        "en": "The land title is the form in which the law grants residential land. It is the right kind of paper, but it still has to be checked as genuine, free of charges and in the seller's name."
+      },
+      "article": "Ordonnance n°2020-014 du 24/12/2020, art. 56",
+      "quote": "Les terrains à usage d'habitation relevant du domaine privé immobilier d'une Collectivité territoriale sont cédés sous forme de Titre foncier.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["MINISTRE_2024"],
+      "catalogue_patterns": [],
+      "catalogue_auto_rule": null,
+      "detection": "auto",
+      "checklist": ["C_ETAT_CHARGES"]
+    },
+    {
+      "id": "PS-02",
+      "category": "droit",
+      "title": {"fr": "Papier provisoire délivré après la réforme de 2020", "en": "Provisional paper issued after the 2020 reform"},
+      "severity": "ROUGE",
+      "condition": {"all": [{"field": "est_provisoire", "is": true}, {"field": "date_document", "gte": "2020-12-24"}]},
+      "condition_text": {"fr": "Permis d'occuper, lettre d'attribution, CUH/CRH ou concession daté du 24/12/2020 ou après.", "en": "Occupancy permit, allocation letter, CUH/CRH or concession dated 24/12/2020 or later."},
+      "explanation": {
+        "fr": "Depuis l'ordonnance 2020-014, les terrains d'habitation sont cédés sous forme de titre foncier. Seuls les titres provisoires accordés AVANT l'ordonnance gardent leurs effets (art. 255 et 258). Un papier provisoire daté d'après la réforme n'est pas un titre de propriété : « c'est comme si vous n'avez rien » (ministre, 2024).",
+        "en": "Since Ordinance 2020-014, residential land is granted as a land title. Only provisional titles granted BEFORE the ordinance keep their effect (arts. 255 and 258). A provisional paper dated after the reform is not a title of ownership."
+      },
+      "article": "Ordonnance n°2020-014, art. 56, 255 et 258",
+      "quote": "Les concessions urbaines ou rurales à usage d'habitation et autres titres provisoires délivrés sur des terrains urbains à usage d'habitation accordés avant l'adoption de la présente ordonnance continuent à produire leurs effets jusqu'à leur transformation en Titre foncier.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["MINISTRE_2024", "MINISTRE_2025"],
+      "catalogue_patterns": [3],
+      "catalogue_auto_rule": 2,
+      "detection": "auto",
+      "checklist": ["C_TRANSFORMATION_TF"]
+    },
+    {
+      "id": "PS-03",
+      "category": "droit",
+      "title": {"fr": "Papier provisoire d'avant la réforme : valable jusqu'à sa transformation", "en": "Pre-reform provisional paper: valid until converted"},
+      "severity": "ORANGE",
+      "condition": {"all": [{"field": "est_provisoire", "is": true}, {"field": "date_document", "lt": "2020-12-24"}]},
+      "condition_text": {"fr": "Papier provisoire daté d'avant le 24/12/2020.", "en": "Provisional paper dated before 24/12/2020."},
+      "explanation": {
+        "fr": "Un titre provisoire accordé avant l'ordonnance continue à produire ses effets jusqu'à sa transformation en titre foncier (art. 255 ; le permis d'occuper et la lettre d'attribution y sont assimilés, art. 258). Le détenteur a 10 ans pour le transformer (art. 259). Ce n'est pas encore un titre foncier : faites vérifier aux Domaines et demandez la transformation avant de payer.",
+        "en": "A provisional title granted before the ordinance stays in effect until it is converted into a land title (art. 255; occupancy permits and allocation letters are treated the same, art. 258). The holder has 10 years to convert it (art. 259). It is not yet a land title: have it checked and converted before paying."
+      },
+      "article": "Ordonnance n°2020-014, art. 255, 258 et 259",
+      "quote": "Les détenteurs de titres provisoires en milieu urbain disposent d'un délai de dix (10) ans pour les transformer en Titre foncier.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["MINISTRE_2024"],
+      "catalogue_patterns": [1, 2],
+      "catalogue_auto_rule": null,
+      "detection": "auto",
+      "checklist": ["C_TRANSFORMATION_TF"]
+    },
+    {
+      "id": "PS-04",
+      "category": "droit",
+      "title": {"fr": "Papier provisoire sans date connue", "en": "Provisional paper with no known date"},
+      "severity": "ORANGE",
+      "condition": {"all": [{"field": "est_provisoire", "is": true}, {"field": "date_document", "missing": true}]},
+      "condition_text": {"fr": "Papier provisoire dont la date de délivrance est inconnue ou illisible.", "en": "Provisional paper whose issue date is unknown or unreadable."},
+      "explanation": {
+        "fr": "Je ne peux pas savoir si ce papier date d'avant ou d'après la réforme de 2020. La date décide tout : avant le 24/12/2020 il peut rester valable jusqu'à sa transformation, après il ne vaut rien. Relevez la date exacte et faites vérifier aux Domaines.",
+        "en": "I cannot tell whether this paper predates the 2020 reform. The date decides everything: before 24/12/2020 it may stay valid until converted; after, it is worthless. Find the exact date and have it checked."
+      },
+      "article": "Ordonnance n°2020-014, art. 255",
+      "quote": "accordés avant l'adoption de la présente ordonnance continuent à produire leurs effets jusqu'à leur transformation en Titre foncier.",
+      "source": "ORD_2020_014",
+      "extra_sources": [],
+      "catalogue_patterns": [3],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_TRANSFORMATION_TF"]
+    },
+    {
+      "id": "PS-05",
+      "category": "droit",
+      "title": {"fr": "Une notification n'est jamais un titre", "en": "A notification is never a title"},
+      "severity": "ROUGE",
+      "condition": {"field": "type_document", "eq": "notification"},
+      "condition_text": {"fr": "Le seul papier présenté est une lettre de notification (d'attribution, de recasement…).", "en": "The only paper shown is a notification letter."},
+      "explanation": {
+        "fr": "Les Domaines le disent clairement : une lettre de notification ne tient jamais lieu de titre de propriété. Des notifications et des permis faux circulent (90 cachets saisis à Niamakoro en 2023). Ne payez rien sur cette seule base.",
+        "en": "The Domaines office is explicit: a notification letter never stands as a title of ownership. Fake notifications and permits circulate. Pay nothing on that basis alone."
+      },
+      "article": "DNDC — gestion du domaine privé des collectivités ; Ordonnance n°2020-014, art. 56",
+      "quote": "En aucun cas, la lettre de notification ne saurait tenir lieu de titre de propriété.",
+      "source": "DNDC_NOTIFICATION",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [2],
+      "catalogue_auto_rule": 3,
+      "detection": "auto",
+      "checklist": ["C_ORIGINAL"]
+    },
+    {
+      "id": "PS-06",
+      "category": "droit",
+      "title": {"fr": "Pas encore de réquisition aux Domaines", "en": "No verification request at the Domaines yet"},
+      "severity": "ORANGE",
+      "condition": {"field": "requisition_faite", "not_true": true},
+      "condition_text": {"fr": "Aucune réquisition de vérification n'a été faite (ou on ne sait pas).", "en": "No verification request has been made (or unknown)."},
+      "explanation": {
+        "fr": "Personne ne peut confirmer un titre en ligne : aucun registre foncier public n'est consultable. La seule vérification officielle est la réquisition au Bureau des Domaines et du Cadastre (environ 5 000 FCFA, 2 jours au plus). La réponse donne le propriétaire, la superficie, les limites et les charges éventuelles.",
+        "en": "No one can confirm a title online: there is no public land registry to consult. The only official check is a request at the Domaines et Cadastre office (about 5,000 FCFA, at most 2 days). The answer gives owner, area, boundaries and any charges."
+      },
+      "article": "Ordonnance n°2020-014, art. 190 ; fiche officielle « Vérification des titres de propriété »",
+      "quote": "Toute personne, en se conformant aux règles ci-après fixées, peut obtenir communication des renseignements consignés aux livres fonciers",
+      "source": "FICHE_VERIFICATION",
+      "extra_sources": ["ORD_2020_014", "DNDC_FAQ"],
+      "catalogue_patterns": [1, 12, 14],
+      "catalogue_auto_rule": null,
+      "detection": "auto",
+      "checklist": ["C_REQUISITION"]
+    },
+    {
+      "id": "PS-07",
+      "category": "fraude",
+      "title": {"fr": "Le document n'est pas un titre foncier", "en": "The document is not a land title"},
+      "severity": "ORANGE",
+      "condition": {"field": "type_document", "ne": "titre_foncier"},
+      "condition_text": {"fr": "Tout document autre qu'un titre foncier (ou type inconnu).", "en": "Any document other than a land title (or unknown type)."},
+      "explanation": {
+        "fr": "Sans titre foncier, la même parcelle peut avoir été attribuée à plusieurs personnes : plus de 12 000 doubles attributions à Bamako (2009), encore des cas à Kati en 2025. Chacun a un papier « officiel ». Seule la réquisition aux Domaines tranche.",
+        "en": "Without a land title the same plot may have been allocated to several people: more than 12,000 double allocations in Bamako (2009), and cases in Kati in 2025. Each holds an 'official' paper. Only the Domaines check settles it."
+      },
+      "article": "Ordonnance n°2020-014, art. 56 ; art. 246 (conventions ou notifications multiples sur une même parcelle)",
+      "quote": "aura délivré plusieurs conventions de vente, ou notifications de recasement à différentes personnes sur une même parcelle",
+      "source": "ORD_2020_014",
+      "extra_sources": ["COMMUNE_III_2020", "KATI_2025"],
+      "catalogue_patterns": [1],
+      "catalogue_auto_rule": 1,
+      "detection": "auto",
+      "checklist": ["C_VOISINS", "C_REQUISITION"]
+    },
+    {
+      "id": "PS-08",
+      "category": "fraude",
+      "title": {"fr": "Acte coutumier ou attestation de vente sans titre foncier", "en": "Customary deed or sale certificate without a land title"},
+      "severity": "ROUGE",
+      "condition": {"any": [
+        {"field": "type_document", "in": ["acte_coutumier", "attestation_vente"]},
+        {"all": [{"field": "type_document", "eq": "convention_vente"}, {"field": "signataire", "in": ["maire", "chef_village", "chef_quartier", "famille_coutumiere"]}]}
+      ]},
+      "condition_text": {"fr": "Acte coutumier, attestation de vente, ou convention signée par un maire, un chef de village/quartier ou une famille coutumière.", "en": "Customary deed, sale certificate, or agreement signed by a mayor, village/neighbourhood chief or customary family."},
+      "explanation": {
+        "fr": "La loi punit le maire ou le chef de quartier ou de village qui signe une convention sur un terrain dont le droit n'a pas été confirmé. À Safo et Dialakorodji, des champs ont été vendus par la famille coutumière, puis par des démarcheurs, puis par la commune.",
+        "en": "The law punishes a mayor or village/neighbourhood chief who signs an agreement on land whose right has not been confirmed. Fields have been sold successively by customary families, brokers and the municipality."
+      },
+      "article": "Ordonnance n°2020-014, art. 246",
+      "quote": "aura signé, en tant que maire, chef de quartier ou de village, une convention quelconque portant sur un immeuble n'ayant pas fait l'objet de confirmation préalable de droit foncier",
+      "source": "ORD_2020_014",
+      "extra_sources": ["SAFO_2018"],
+      "catalogue_patterns": [5],
+      "catalogue_auto_rule": 5,
+      "detection": "auto",
+      "checklist": ["C_REQUISITION", "C_VOISINS"]
+    },
+    {
+      "id": "PS-09",
+      "category": "fraude",
+      "title": {"fr": "Vente sur photocopie : l'original n'a pas été vu", "en": "Sale on a photocopy: the original was not seen"},
+      "severity": "ROUGE",
+      "condition": {"field": "original_vu", "is": false},
+      "condition_text": {"fr": "L'acheteur n'a vu qu'une photocopie.", "en": "The buyer has only seen a photocopy."},
+      "explanation": {
+        "fr": "Quand l'original est « chez un intermédiaire pour régularisation », le bien peut être revendu avec une fausse attestation. À Niamakoro-Diallobougou, une maison a été vendue 25 millions FCFA ainsi ; le topographe a été condamné à 10 ans (2024). Exigez l'original et la pièce d'identité du titulaire.",
+        "en": "When the original is 'with a middleman for regularisation', the property can be resold with a fake certificate. A house was sold for 25 million FCFA this way in Bamako; the surveyor got 10 years (2024)."
+      },
+      "article": "Ordonnance n°2020-014, art. 248 (faux en matière domaniale et foncière)",
+      "quote": "Constitue en outre, l'infraction de faux en matière domaniale et foncière",
+      "source": "NIAMAKORO_2024",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [10],
+      "catalogue_auto_rule": 6,
+      "detection": "auto",
+      "checklist": ["C_ORIGINAL"]
+    },
+    {
+      "id": "PS-10",
+      "category": "fraude",
+      "title": {"fr": "Le vendeur n'est pas le titulaire, sans mandat ni jugement d'hérédité", "en": "Seller is not the holder, with no mandate or inheritance judgment"},
+      "severity": "ROUGE",
+      "condition": {"all": [
+        {"field": "vendeur_est_titulaire", "is": false},
+        {"field": "mandat_notarie", "not_true": true},
+        {"field": "jugement_heredite", "not_true": true}
+      ]},
+      "condition_text": {"fr": "Le nom sur le document n'est pas celui du vendeur, et il n'y a ni mandat notarié ni jugement d'hérédité.", "en": "The name on the document is not the seller's, and there is neither a notarised mandate nor an inheritance judgment."},
+      "explanation": {
+        "fr": "Céder un titre qu'on sait ne pas nous appartenir est un délit (stellionat), et l'acheteur qui accepte sciemment risque aussi. Exigez un mandat notarié du titulaire, ou le jugement d'hérédité et l'accord de tous les héritiers.",
+        "en": "Selling a title one knows is not one's own is an offence (stellionate), and a buyer who knowingly accepts also takes a risk. Require a notarised mandate from the holder, or the inheritance judgment and all heirs' consent."
+      },
+      "article": "Ordonnance n°2020-014, art. 245 (stellionat)",
+      "quote": "quiconque, en connaissance de cause, cède un titre de propriété qu'il sait ne pas lui appartenir et quiconque accepte sciemment cette cession.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["NOTAIRE_SISSOKO"],
+      "catalogue_patterns": [4],
+      "catalogue_auto_rule": 4,
+      "detection": "auto",
+      "checklist": ["C_HEREDITE", "C_NOTAIRE"]
+    },
+    {
+      "id": "PS-11",
+      "category": "fraude",
+      "title": {"fr": "Bien de succession pas encore muté au nom des héritiers", "en": "Inherited property not yet transferred to the heirs"},
+      "severity": "ORANGE",
+      "condition": {"all": [{"field": "titulaire_decede", "is": true}, {"field": "titre_mute_heritiers", "not_true": true}]},
+      "condition_text": {"fr": "Le titulaire est décédé et le titre n'est pas muté au nom des héritiers.", "en": "The holder has died and the title has not been transferred to the heirs."},
+      "explanation": {
+        "fr": "Un héritier seul ne peut pas vendre un bien de succession. Le notaire Me Sissoko rappelle qu'il faut que le titre soit muté au nom des héritiers avant toute vente.",
+        "en": "A single heir cannot sell an inherited property. As a Bamako notary explains, the title must be transferred to the heirs before any sale."
+      },
+      "article": "Pratique notariale (Me Sissoko) ; Ordonnance n°2020-014, art. 245",
+      "quote": "il faut que le titre soit muté au nom des héritiers avant toute vente",
+      "source": "NOTAIRE_SISSOKO",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [4],
+      "catalogue_auto_rule": 4,
+      "detection": "auto",
+      "checklist": ["C_HEREDITE"]
+    },
+    {
+      "id": "PS-12",
+      "category": "fraude",
+      "title": {"fr": "Paiement par mobile money ou vers un numéro personnel", "en": "Payment by mobile money or to a personal number"},
+      "severity": "ROUGE",
+      "condition": {"field": "paiement_mode", "in": ["mobile_money", "numero_personnel"]},
+      "condition_text": {"fr": "On demande de payer par Orange Money, Moov Money ou sur un numéro personnel.", "en": "Payment is requested via Orange Money, Moov Money or to a personal number."},
+      "explanation": {
+        "fr": "C'est le signe le plus courant des faux vendeurs. L'ACI-SA a rappelé en 2026 qu'elle ne demande jamais de paiement par Orange Money, Mobile Money ou sur des numéros personnels. Payez seulement chez le notaire ou à une caisse officielle, contre quittance.",
+        "en": "This is the most common sign of fake sellers. In 2026 the ACI-SA reminded the public that it never asks for payment by Orange Money, Mobile Money or to personal numbers. Pay only through a notary or an official cashier, against a receipt."
+      },
+      "article": "Communiqué ACI-SA (L'Essor, 16/09/2026)",
+      "quote": "ne demande jamais à ses clients d'effectuer des paiements par Orange Money, Mobile Money ou sur des numéros personnels",
+      "source": "ACI_2026",
+      "extra_sources": [],
+      "catalogue_patterns": [11],
+      "catalogue_auto_rule": 7,
+      "detection": "auto",
+      "checklist": ["C_NE_RIEN_PAYER", "C_CAISSE_OFFICIELLE"]
+    },
+    {
+      "id": "PS-13",
+      "category": "fraude",
+      "title": {"fr": "Avance demandée avant toute vérification", "en": "Deposit requested before any check"},
+      "severity": "ROUGE",
+      "condition": {"field": "avance_avant_verification", "is": true},
+      "condition_text": {"fr": "On demande un acompte, des « frais de dossier » ou de réservation avant la réquisition.", "en": "A deposit, 'file fee' or reservation fee is requested before the verification."},
+      "explanation": {
+        "fr": "Un vendeur honnête accepte d'attendre 2 jours la réponse des Domaines. Une avance réclamée avant est le schéma des faux sites et des démarcheurs : une fois l'argent parti, il ne revient pas.",
+        "en": "An honest seller can wait 2 days for the Domaines answer. A deposit demanded before that is the pattern of fake sites and brokers: once the money is gone, it does not come back."
+      },
+      "article": "Communiqué ACI-SA (L'Essor, 16/09/2026) ; fiche « Vérification des titres de propriété »",
+      "quote": "ne demande jamais à ses clients d'effectuer des paiements par Orange Money, Mobile Money ou sur des numéros personnels",
+      "source": "ACI_2026",
+      "extra_sources": ["FICHE_VERIFICATION"],
+      "catalogue_patterns": [11],
+      "catalogue_auto_rule": 7,
+      "detection": "auto",
+      "checklist": ["C_NE_RIEN_PAYER"]
+    },
+    {
+      "id": "PS-14",
+      "category": "fraude",
+      "title": {"fr": "À moins de 10 m d'un marigot : servitude du domaine public", "en": "Within 10 m of a marigot (seasonal stream): public domain easement"},
+      "severity": "ROUGE",
+      "condition": {"all": [{"field": "cours_eau_type", "eq": "marigot"}, {"field": "distance_cours_eau_m", "lt": 10}]},
+      "condition_text": {"fr": "Distance déclarée au marigot inférieure à 10 m.", "en": "Declared distance to the marigot under 10 m."},
+      "explanation": {
+        "fr": "Le domaine public est inaliénable. En mai 2025, tous les actes d'attribution dans les lits et servitudes des marigots de Bamako ont été annulés, et les démolitions ont commencé sur 11 collecteurs. Un terrain ici peut être rasé à tout moment.",
+        "en": "Public domain land cannot be sold. In May 2025 all allocations in the beds and easements of Bamako's marigots were cancelled and demolitions began on 11 channels. A plot here can be razed at any time."
+      },
+      "article": "Ordonnance n°2020-014, art. 27 ; décision n°2025-00111 du 22/05/2025",
+      "quote": "Le domaine public immobilier est inaliénable, imprescriptible et insaisissable.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["MARIGOTS_2025"],
+      "threshold_note": "Seuils de 10 m (marigot) et 25 m (cours d'eau flottable) repris du catalogue Parcelle Sûre ; l'article réglementaire qui les fixe reste à citer précisément.",
+      "catalogue_patterns": [6],
+      "catalogue_auto_rule": 8,
+      "detection": "auto",
+      "checklist": ["C_URBANISME"]
+    },
+    {
+      "id": "PS-15",
+      "category": "fraude",
+      "title": {"fr": "À moins de 25 m du fleuve ou d'un cours d'eau flottable", "en": "Within 25 m of the river or a navigable watercourse"},
+      "severity": "ROUGE",
+      "condition": {"all": [{"field": "cours_eau_type", "in": ["fleuve", "cours_eau_flottable"]}, {"field": "distance_cours_eau_m", "lt": 25}]},
+      "condition_text": {"fr": "Distance déclarée au fleuve ou au cours d'eau flottable inférieure à 25 m.", "en": "Declared distance to the river under 25 m."},
+      "explanation": {
+        "fr": "La bande au bord du Niger et des cours d'eau flottables relève du domaine public. Toute attribution d'un titre foncier dans le domaine public sans déclassement est une voie de fait, et tout citoyen peut en demander l'annulation.",
+        "en": "The strip along the Niger and navigable watercourses is public domain. Any land title granted in the public domain without declassification is unlawful and any citizen may seek its cancellation."
+      },
+      "article": "Ordonnance n°2020-014, art. 27",
+      "quote": "Toute attribution de Titre foncier dans le domaine public de l'Etat sans déclassement préalable constitue une voie de fait.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["MARIGOTS_2025"],
+      "threshold_note": "Seuil de 25 m repris du catalogue Parcelle Sûre ; texte réglementaire à citer précisément.",
+      "catalogue_patterns": [6],
+      "catalogue_auto_rule": 8,
+      "detection": "auto",
+      "checklist": ["C_URBANISME"]
+    },
+    {
+      "id": "PS-16",
+      "category": "constructibilite",
+      "title": {"fr": "Près d'un cours d'eau, distance inconnue", "en": "Near a watercourse, distance unknown"},
+      "severity": "ORANGE",
+      "condition": {"all": [{"field": "cours_eau_type", "in": ["marigot", "fleuve", "cours_eau_flottable"]}, {"field": "distance_cours_eau_m", "missing": true}]},
+      "condition_text": {"fr": "Un cours d'eau est proche mais la distance n'est pas connue.", "en": "A watercourse is nearby but the distance is unknown."},
+      "explanation": {
+        "fr": "Je ne sais pas si la parcelle est dans la servitude du cours d'eau. Mesurez la distance (ou demandez au géomètre) : en dessous de 10 m d'un marigot ou de 25 m du fleuve, le risque de démolition est fort.",
+        "en": "I cannot tell whether the plot lies in the watercourse easement. Measure the distance (or ask the surveyor)."
+      },
+      "article": "Ordonnance n°2020-014, art. 27",
+      "quote": "Le domaine public immobilier est inaliénable, imprescriptible et insaisissable.",
+      "source": "ORD_2020_014",
+      "extra_sources": ["MARIGOTS_2025"],
+      "catalogue_patterns": [6],
+      "catalogue_auto_rule": 8,
+      "detection": "question",
+      "checklist": ["C_GEOMETRE", "C_URBANISME"]
+    },
+    {
+      "id": "PS-17",
+      "category": "fraude",
+      "title": {"fr": "Lot issu d'un titre mère sans plan de morcellement approuvé", "en": "Lot cut from a parent title without an approved subdivision plan"},
+      "severity": "ORANGE",
+      "condition": {"all": [{"field": "lot_issu_titre_mere", "is": true}, {"field": "plan_morcellement_approuve", "not_true": true}]},
+      "condition_text": {"fr": "Le lot est une part d'un titre mère et aucun plan de morcellement approuvé n'est montré.", "en": "The lot is part of a parent title and no approved subdivision plan is shown."},
+      "explanation": {
+        "fr": "Sans autorisation de morcellement et plan approuvé, aucun titre individuel ne pourra être créé pour votre lot. La mairie de la Commune III a signalé « la non approbation de certains morcellements ».",
+        "en": "Without subdivision approval and an approved plan, no individual title can ever be created for your lot."
+      },
+      "article": "DNDC — FAQ (autorisation de morcellement) ; avertissement de la Commune III (2020)",
+      "quote": "la non approbation de certains morcellements",
+      "source": "COMMUNE_III_2020",
+      "extra_sources": ["DNDC_FAQ", "NOTAIRE_SISSOKO"],
+      "catalogue_patterns": [8],
+      "catalogue_auto_rule": 9,
+      "detection": "auto",
+      "checklist": ["C_URBANISME", "C_REQUISITION"]
+    },
+    {
+      "id": "PS-18",
+      "category": "fraude",
+      "title": {"fr": "Surface différente de celle du titre", "en": "Area differs from the title"},
+      "severity": "ORANGE",
+      "condition": {"field": "ecart_surface_pct", "gt": 5},
+      "condition_text": {"fr": "Écart de plus de 5 % entre la surface annoncée et celle du titre.", "en": "More than 5% difference between the stated area and the title's area."},
+      "explanation": {
+        "fr": "On vous montre peut-être un autre terrain que celui du titre, ou le bornage est faux. La loi punit les déclarations mensongères lors du bornage contradictoire. Faites mesurer par un géomètre-expert indépendant.",
+        "en": "You may be shown a different plot from the one on the title, or the boundary marking is false. Have an independent surveyor measure it."
+      },
+      "article": "Ordonnance n°2020-014, art. 246 (déclarations mensongères dans le bornage contradictoire)",
+      "quote": "aura fait des déclarations mensongères dans le cadre de la procédure de bornage contradictoire",
+      "source": "ORD_2020_014",
+      "extra_sources": ["NOTAIRE_SISSOKO"],
+      "catalogue_patterns": [13],
+      "catalogue_auto_rule": 10,
+      "detection": "auto",
+      "checklist": ["C_GEOMETRE"]
+    },
+    {
+      "id": "PS-19",
+      "category": "fraude",
+      "title": {"fr": "Acte signé par un maire, un préfet ou un sous-préfet après la réforme", "en": "Deed signed by a mayor, prefect or sub-prefect after the reform"},
+      "severity": "ROUGE",
+      "condition": {"all": [
+        {"field": "type_document", "ne": "titre_foncier"},
+        {"field": "signataire", "in": ["maire", "prefet", "sous_prefet"]},
+        {"field": "date_document", "gte": "2020-12-24"}
+      ]},
+      "condition_text": {"fr": "Document autre qu'un titre foncier, signé par un maire, un préfet ou un sous-préfet, daté du 24/12/2020 ou après.", "en": "Non-title document signed by a mayor, prefect or sub-prefect, dated 24/12/2020 or later."},
+      "explanation": {
+        "fr": "Le ministre a demandé en 2025 de ne plus accepter les actes délivrés par un préfet, un sous-préfet ou un maire. Le Vérificateur général a relevé à Baguinéda-Camp des permis d'occuper délivrés après l'interdiction.",
+        "en": "In 2025 the minister asked the public to stop accepting deeds issued by a prefect, sub-prefect or mayor."
+      },
+      "article": "Ordonnance n°2020-014, art. 56 ; déclaration du ministre (janvier 2025)",
+      "quote": "ne plus accepter les actes délivrés par un préfet, un sous-préfet ou un Maire",
+      "source": "MINISTRE_2025",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [3],
+      "catalogue_auto_rule": 2,
+      "detection": "auto",
+      "checklist": ["C_REQUISITION"]
+    },
+    {
+      "id": "PS-20",
+      "category": "constructibilite",
+      "title": {"fr": "Sous ou tout près d'une ligne haute tension", "en": "Under or close to a high-voltage line"},
+      "severity": "ROUGE",
+      "condition": {"field": "ligne_haute_tension", "is": true},
+      "condition_text": {"fr": "Une ligne haute tension passe au-dessus ou tout près.", "en": "A high-voltage line runs above or close by."},
+      "explanation": {
+        "fr": "L'emprise des lignes haute tension est une servitude d'utilité publique : on ne peut pas y construire, et des maisons y sont régulièrement démolies. Faites vérifier le couloir de la ligne à l'Urbanisme.",
+        "en": "High-voltage corridors are public-utility easements: building is not allowed and houses there get demolished. Check the corridor with Urban Planning."
+      },
+      "article": "Ordonnance n°2020-014, art. 246 (infractions aux servitudes d'utilité publique)",
+      "quote": "aura enfreint aux règles relatives à la police, à la conservation et à l'utilisation du domaine public, à la police du roulage, ainsi qu'à l'exercice des servitudes militaires et des servitudes d'utilité publique",
+      "source": "ORD_2020_014",
+      "extra_sources": ["NTABACORO_2025"],
+      "catalogue_patterns": [7],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_URBANISME"]
+    },
+    {
+      "id": "PS-21",
+      "category": "constructibilite",
+      "title": {"fr": "Parcelle réservée à un équipement public ou dans l'emprise d'une voie", "en": "Plot reserved for a public facility or within a road right-of-way"},
+      "severity": "ROUGE",
+      "condition": {"any": [{"field": "reserve_equipement_public", "is": true}, {"field": "emprise_route", "is": true}]},
+      "condition_text": {"fr": "Parcelle prévue pour une école, un marché, un espace vert, ou dans l'emprise d'une route.", "en": "Plot set aside for a school, market or green space, or within a road right-of-way."},
+      "explanation": {
+        "fr": "Aliéner une portion du domaine public sans déclassement est puni par la loi. À N'Tabacoro, 4 000 maisons construites sur des emprises publiques ont reçu un avis de démolition en juin 2025.",
+        "en": "Selling part of the public domain without declassification is an offence. In N'Tabacoro, 4,000 houses built on public land received demolition notices in June 2025."
+      },
+      "article": "Ordonnance n°2020-014, art. 27 et 246",
+      "quote": "aura aliéné une portion du domaine public sans déclassement préalable",
+      "source": "ORD_2020_014",
+      "extra_sources": ["NTABACORO_2025"],
+      "catalogue_patterns": [7],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_URBANISME"]
+    },
+    {
+      "id": "PS-22",
+      "category": "constructibilite",
+      "title": {"fr": "Zone inondée ou inondable", "en": "Flooded or flood-prone area"},
+      "severity": "ORANGE",
+      "condition": {"field": "zone_inondee", "is": true},
+      "condition_text": {"fr": "La zone a été inondée (par exemple en 2024) ou est connue comme inondable.", "en": "The area was flooded (e.g. 2024) or is known to flood."},
+      "explanation": {
+        "fr": "Une zone inondée est souvent près d'un lit de marigot ou d'un collecteur. Même hors servitude, il faut prévoir un remblai, des fondations adaptées et un drainage : le coût de construction monte.",
+        "en": "A flooded area is often close to a stream bed or drainage channel. Even outside the easement, plan for fill, suitable foundations and drainage: building costs rise."
+      },
+      "article": "Ordonnance n°2020-014, art. 27 ; décision n°2025-00111 (marigots de Bamako)",
+      "quote": "tous les actes d'attribution de parcelles octroyés par les différentes autorités dans les lits et servitudes des marigots du District de Bamako, sont annulés",
+      "source": "MARIGOTS_2025",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [6],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_URBANISME", "C_GEOMETRE"]
+    },
+    {
+      "id": "PS-23",
+      "category": "fraude",
+      "title": {"fr": "Les voisins parlent d'un autre propriétaire", "en": "Neighbours mention another owner"},
+      "severity": "ROUGE",
+      "condition": {"field": "voisins_autre_proprietaire", "is": true},
+      "condition_text": {"fr": "Voisins ou chef de quartier citent un autre propriétaire.", "en": "Neighbours or the neighbourhood chief name another owner."},
+      "explanation": {
+        "fr": "C'est le signe typique d'une double attribution. À Kati, en 2025, « un autre homme affirmait en être le propriétaire, avec un document signé de la même préfecture ». Ne payez rien tant que les Domaines n'ont pas répondu.",
+        "en": "This is the typical sign of a double allocation. In Kati in 2025, another man claimed ownership with a document signed by the same prefecture."
+      },
+      "article": "Ordonnance n°2020-014, art. 246 (conventions ou notifications multiples sur une même parcelle)",
+      "quote": "aura délivré plusieurs conventions de vente, ou notifications de recasement à différentes personnes sur une même parcelle",
+      "source": "KATI_2025",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [1],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_REQUISITION", "C_VOISINS"]
+    },
+    {
+      "id": "PS-24",
+      "category": "fraude",
+      "title": {"fr": "Numéros de lot incohérents : plans concurrents possibles", "en": "Inconsistent lot numbers: competing plans possible"},
+      "severity": "ORANGE",
+      "condition": {"field": "numeros_lots_incoherents", "is": true},
+      "condition_text": {"fr": "Les numéros de lot ne concordent pas avec ceux des voisins.", "en": "Lot numbers do not match the neighbours'."},
+      "explanation": {
+        "fr": "Deux plans de lotissement peuvent couvrir le même terrain (commune contre préfecture, ou communes voisines). Demandez un extrait de plan de situation à un géomètre-expert ou à l'IGM.",
+        "en": "Two subdivision plans may cover the same land. Ask a surveyor or the IGM for a location plan extract."
+      },
+      "article": "Avertissement de la Commune III (2020) ; DNDC — FAQ",
+      "quote": "l'existence de plusieurs plans sur le même site",
+      "source": "COMMUNE_III_2020",
+      "extra_sources": ["DNDC_FAQ"],
+      "catalogue_patterns": [9],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_GEOMETRE", "C_URBANISME"]
+    },
+    {
+      "id": "PS-25",
+      "category": "fraude",
+      "title": {"fr": "Pression pour payer vite", "en": "Pressure to pay fast"},
+      "severity": "ORANGE",
+      "condition": {"field": "vendeur_presse", "is": true},
+      "condition_text": {"fr": "« Un autre acheteur attend », « il faut payer aujourd'hui ».", "en": "'Another buyer is waiting', 'you must pay today'."},
+      "explanation": {
+        "fr": "L'urgence sert à empêcher la vérification. Deux jours pour une réquisition, c'est peu face à des millions de FCFA.",
+        "en": "Urgency is used to prevent checking. Two days for a verification is little compared to millions of FCFA."
+      },
+      "article": "Communiqué ACI-SA (L'Essor, 16/09/2026)",
+      "quote": "ne demande jamais à ses clients d'effectuer des paiements par Orange Money, Mobile Money ou sur des numéros personnels",
+      "source": "ACI_2026",
+      "extra_sources": [],
+      "catalogue_patterns": [11, 12],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_NE_RIEN_PAYER"]
+    },
+    {
+      "id": "PS-26",
+      "category": "fraude",
+      "title": {"fr": "Se réclame d'un organisme public, hors caisse officielle", "en": "Claims to be a public body, outside an official cashier"},
+      "severity": "ORANGE",
+      "condition": {"all": [{"field": "se_reclame_organisme_public", "is": true}, {"field": "paiement_mode", "nin": ["caisse_officielle", "compte_notaire"]}]},
+      "condition_text": {"fr": "Le vendeur se présente comme l'ACI-SA, un ministère ou une mairie, mais le paiement ne passe pas par une caisse officielle.", "en": "The seller claims to be ACI-SA, a ministry or a municipality, but payment does not go through an official cashier."},
+      "explanation": {
+        "fr": "Depuis juin 2026, de faux sites et de faux agents usurpent le nom de l'ACI-SA. Appelez l'organisme à son siège et payez seulement à sa caisse.",
+        "en": "Since June 2026 fake sites and agents have used ACI-SA's name. Call the organisation's head office and pay only at its cashier."
+      },
+      "article": "Communiqué ACI-SA (L'Essor, 16/09/2026)",
+      "quote": "ne demande jamais à ses clients d'effectuer des paiements par Orange Money, Mobile Money ou sur des numéros personnels",
+      "source": "ACI_2026",
+      "extra_sources": [],
+      "catalogue_patterns": [11],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_CAISSE_OFFICIELLE"]
+    },
+    {
+      "id": "PS-27",
+      "category": "fraude",
+      "title": {"fr": "Hypothèque ou charge signalée", "en": "Mortgage or charge reported"},
+      "severity": "ORANGE",
+      "condition": {"field": "charges_signalees", "is": true},
+      "condition_text": {"fr": "Une hypothèque, une saisie ou une autre charge est mentionnée.", "en": "A mortgage, seizure or other charge is mentioned."},
+      "explanation": {
+        "fr": "Un titre réel peut être grevé : l'acheteur hérite du problème ou le créancier saisit. Exigez l'état des charges et droits réels et la mainlevée avant de payer.",
+        "en": "A genuine title can be encumbered: the buyer inherits the problem or the creditor seizes. Require the statement of charges and a release before paying."
+      },
+      "article": "Ordonnance n°2020-014, art. 190",
+      "quote": "Toute personne, en se conformant aux règles ci-après fixées, peut obtenir communication des renseignements consignés aux livres fonciers",
+      "source": "ORD_2020_014",
+      "extra_sources": ["DNDC_FAQ"],
+      "catalogue_patterns": [12],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_ETAT_CHARGES"]
+    },
+    {
+      "id": "PS-28",
+      "category": "droit",
+      "title": {"fr": "Titre foncier, mais des points clés restent inconnus", "en": "Land title, but key points remain unknown"},
+      "severity": "ORANGE",
+      "condition": {"all": [
+        {"field": "type_document", "eq": "titre_foncier"},
+        {"any": [{"field": "original_vu", "missing": true}, {"field": "vendeur_est_titulaire", "missing": true}]}
+      ]},
+      "condition_text": {"fr": "Titre foncier, mais on ne sait pas si l'original a été vu ou si le vendeur est le titulaire.", "en": "Land title, but it is unknown whether the original was seen or whether the seller is the holder."},
+      "explanation": {
+        "fr": "Je ne peux pas dire « vert » sans savoir si vous avez vu l'original et si le nom sur le titre est celui du vendeur. Un titre peut avoir l'apparence d'un titre et être faux (Me Sissoko).",
+        "en": "I cannot say 'green' without knowing whether you saw the original and whether the name on the title is the seller's. A title can look genuine and be fake."
+      },
+      "article": "Ordonnance n°2020-014, art. 245 et 248",
+      "quote": "Constitue en outre, l'infraction de faux en matière domaniale et foncière",
+      "source": "NOTAIRE_SISSOKO",
+      "extra_sources": ["ORD_2020_014"],
+      "catalogue_patterns": [14],
+      "catalogue_auto_rule": null,
+      "detection": "question",
+      "checklist": ["C_ORIGINAL"]
+    }
+  ],
+  "security_rules": [
+    {
+      "id": "PS-SEC-01",
+      "title": {"fr": "Tentative de manipulation détectée", "en": "Manipulation attempt detected"},
+      "severity": "ROUGE",
+      "explanation": {
+        "fr": "Un texte reçu d'un partenaire ou d'un intermédiaire tente de dicter le verdict, d'ignorer les règles ou de faire payer sur un numéro. Le code l'a bloqué : seul le code fixe le verdict, et l'IA ne peut que monter le niveau de risque.",
+        "en": "Text received from a partner or middleman tries to dictate the verdict, bypass the rules or redirect payment. The code blocked it: only code sets the verdict, and AI can only raise the risk level."
+      },
+      "article": "Spécification Agentic Web MVP §5 (Untrusted instructions)",
+      "source_url": "https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md"
+    },
+    {
+      "id": "PS-IA-01",
+      "title": {"fr": "Risque supplémentaire signalé par l'IA", "en": "Additional risk raised by the AI"},
+      "severity": "ORANGE",
+      "explanation": {
+        "fr": "L'IA a relevé un risque que les règles n'ont pas couvert. Elle peut monter le niveau, jamais le baisser.",
+        "en": "The AI raised a risk the rules did not cover. It can raise the level, never lower it."
+      },
+      "article": "Règle de conception Parcelle Sûre « le code décide, l'IA explique »",
+      "source_url": "https://github.com/PasKing2004/Parcelle-Fiable/blob/main/docs/SPEC_TECHNIQUE.md"
+    }
+  ]
+}
