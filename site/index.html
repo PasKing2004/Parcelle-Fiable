@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parcelle Sûre — vérifiez un papier de terrain avant de payer (Mali) · DÉMO</title>
+  <meta name="description" content="Avant de payer un terrain à Bamako ou Kati : le code vérifie le papier avec le droit malien et 14 arnaques connues. Projet de concours, DÉMO, pas un avis juridique.">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <div class="bandeau-demo" role="note" id="t-demo">DÉMO — projet de concours. Les sites Domaines, Notaire, Géomètre et Intermédiaire sont des simulations avec des données inventées. Ce n'est pas un avis juridique.</div>
+  <header class="entete">
+    <div class="langues" role="group" aria-label="Langue / Language">
+      <button type="button" id="bouton-fr" aria-pressed="true">FR</button>
+      <button type="button" id="bouton-en" aria-pressed="false">EN</button>
+    </div>
+    <h1 id="t-titre">Parcelle Sûre</h1>
+    <p id="t-accroche">Avant de payer un terrain à Bamako ou à Kati, décrivez le papier qu'on vous propose. Le code le vérifie avec le droit malien et 14 arnaques connues, en 40 secondes.</p>
+  </header>
+  <main>
+    <section class="carte" aria-labelledby="t-form">
+      <h2 id="t-form">1. Décrivez le papier</h2>
+      <p class="aide" id="t-form-aide">Répondez seulement à ce que vous savez. « Je ne sais pas » est une bonne réponse : le code ne devine jamais.</p>
+      <div class="exemples">
+        <span id="t-exemples">Exemples :</span>
+        <button type="button" id="ex-moussa">Moussa : permis d'occuper 2022</button>
+        <button type="button" id="ex-tf">Titre foncier vérifié</button>
+        <button type="button" id="ex-marigot">Bord de marigot</button>
+      </div>
+      <form id="form-papier" novalidate>
+        <fieldset><legend id="t-papier">Le papier</legend><div class="grille" id="g-papier"></div></fieldset>
+        <fieldset><legend id="t-vendeur">Le vendeur</legend><div class="grille" id="g-vendeur"></div></fieldset>
+        <fieldset><legend id="t-argent">L'argent</legend><div class="grille" id="g-argent"></div></fieldset>
+        <fieldset><legend id="t-terrain">Le terrain</legend><div class="grille" id="g-terrain"></div></fieldset>
+        <fieldset class="prive">
+          <legend id="t-prive">Numéro du titre (privé)</legend>
+          <label for="titre-prive" class="aide" id="t-prive-aide">Facultatif. Il reste sur ce téléphone : jamais dans le chat, jamais envoyé à l'IA. Seule une empreinte peut partir vers les Domaines (démo), avec votre accord. Essayez DEMO-1002.</label>
+          <input id="titre-prive" name="titre_prive" autocomplete="off" maxlength="40" placeholder="DEMO-1002">
+        </fieldset>
+        <button type="submit" id="bouton-verifier">Vérifier le papier (sans IA)</button>
+      </form>
+    </section>
+
+    <section class="carte" id="resultat" aria-labelledby="t-resultat" aria-live="polite">
+      <h2 id="t-resultat">2. Le résultat du code</h2>
+      <p id="t-resultat-vide">Remplissez le formulaire et appuyez sur « Vérifier ».</p>
+      <div id="zone-resultat" hidden>
+        <p id="feu" class="feu"></p>
+        <p id="decide-par" class="decide"></p>
+        <p id="audit" class="audit"></p>
+        <ul id="constats" class="constats"></ul>
+        <h3 id="t-a-faire">À faire avant de payer</h3>
+        <ol id="a-faire"></ol>
+      </div>
+    </section>
+
+    <section class="carte" aria-labelledby="t-tribunal">
+      <h2 id="t-tribunal">3. Le tribunal : deux avis, vous décidez</h2>
+      <p class="aide" id="t-tribunal-aide">L'avocat du vendeur défend la vente, l'enquêteur l'attaque. L'avis contraire n'est jamais caché. Le verdict reste celui du code ; la décision finale revient à vous, avec un notaire.</p>
+      <p id="dissidence" class="dissidence" hidden></p>
+      <div class="tribunal">
+        <div id="col-avocat">
+          <h3 id="t-avocat">Avocat du vendeur</h3>
+          <ul id="pour-code"></ul>
+          <p id="avis-avocat" class="avis-ia"></p>
+        </div>
+        <div id="col-enqueteur">
+          <h3 id="t-enqueteur">Enquêteur</h3>
+          <ul id="contre-code"></ul>
+          <p id="avis-enqueteur" class="avis-ia"></p>
+        </div>
+      </div>
+      <p class="decision" id="t-decision">La décision vous appartient, avec un notaire réel. Ni le code ni l'IA ne signent à votre place.</p>
+    </section>
+
+    <section class="carte" aria-labelledby="t-partenaires">
+      <h2 id="t-partenaires">4. Demander aux partenaires (DÉMO), avec votre accord</h2>
+      <p class="aide" id="t-partenaires-aide">Avant chaque contact, une carte vous montre le site, ce qu'on lui demande et ce qui part. Rien ne part sans « Autoriser ».</p>
+      <div id="liste-partenaires" class="partenaires"></div>
+      <h3 id="t-journal">Journal des accords</h3>
+      <p id="t-journal-vide" class="aide">Aucun contact pour l'instant.</p>
+      <ol id="journal" class="journal"></ol>
+    </section>
+
+    <section class="carte" id="requisition" aria-labelledby="t-requisition">
+      <h2 id="t-requisition">5. Modèle de réquisition aux Domaines</h2>
+      <p class="aide" id="t-requisition-aide">À recopier ou imprimer. Le numéro du titre est laissé en blanc : écrivez-le à la main.</p>
+      <pre id="texte-requisition" class="requisition"></pre>
+      <button type="button" id="bouton-imprimer">Imprimer</button>
+    </section>
+
+    <section class="carte" aria-labelledby="t-sceller">
+      <h2 id="t-sceller">6. Sceller le dossier et le reçu de consentement</h2>
+      <p class="aide" id="t-sceller-aide">Le dossier scellé ne peut plus être modifié : verdict, constats, partenaires contactés et accords, avec une empreinte SHA-256 chaînée. Il ne contient ni numéro de titre ni nom.</p>
+      <button type="button" id="bouton-sceller" class="principal" disabled>Sceller le dossier…</button>
+      <button type="button" id="bouton-nouveau">Nouveau dossier</button>
+      <p id="etat-sceau" role="status"></p>
+      <div id="recu" class="recu" hidden>
+        <p id="recu-hash"></p>
+        <button type="button" id="bouton-telecharger">Télécharger le reçu (JSON)</button>
+      </div>
+    </section>
+
+    <section id="assistant" class="assistant carte" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">7. Demander au conseiller foncier (IA, facultatif)</h2>
+      <p id="assistant-phrase">Décrivez votre situation en mots simples. Le conseiller appelle le code, organise le débat et, avec votre accord, les sites partenaires de démo. Il faut une clé IA (Otari ou autre) ; tout le reste de la page marche sans.</p>
+      <p class="assistant-note" id="assistant-note">Vos messages et les données que l'assistant lit sur cette page vont au fournisseur d'IA que vous choisissez dans les réglages. Le numéro du titre n'y va jamais. Vous confirmez tout ce qui ne peut pas être annulé.</p>
+      <p id="assistant-status" role="status">Connexion du conseiller… Si ce message reste, le conseiller n'a pas pu se charger. Le reste de la page marche quand même.</p>
+      <div id="agent-app" data-agent-check="chat">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p id="t-avertissement">Ce n'est pas un avis juridique. La décision finale revient à un notaire et aux services des Domaines et du Cadastre. Les sites partenaires sont des démonstrations.</p>
+    <p><span id="t-commun">Les règles sont un commun ouvert (CC BY 4.0) : </span><a href="rules/droit-foncier-mali.rules.json">droit-foncier-mali.rules.json</a> · <a href="rules/SKILL.md">SKILL.md</a> · <a href="https://github.com/PasKing2004/Parcelle-Fiable">GitHub</a> · Code MIT · Runtime : agentify-website (Cognizant AI Lab, Apache-2.0).</p>
+  </footer>
+</body>
+</html>

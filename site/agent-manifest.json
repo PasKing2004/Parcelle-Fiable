@@ -1,0 +1,82 @@
+{
+  "brand": "Parcelle Sûre",
+  "networks": [
+    {
+      "name": "parcelle_sure",
+      "front_man": "conseiller_foncier",
+      "hocon": "./parcelle_sure.network.json",
+      "description": "Vérifiez un papier de terrain (Bamako, Kati) avant de payer : règles du droit malien dans un code testé, débat d'agents, sites partenaires de DÉMO avec votre accord. Pas un avis juridique.",
+      "tags": [
+        "agentified-website",
+        "land-fraud",
+        "mali",
+        "french",
+        "demo"
+      ],
+      "sample_queries": []
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the 4 demo partner sites in allowed_peers, after the visitor agrees on a card, plus page-local actions. allowed_peers is generated from config/partners.json."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "parcelle_sure",
+    "front_man": "conseiller_foncier",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#14532d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "parcelle_sure",
+        "front_man": "conseiller_foncier",
+        "aliases": [
+          "parcelle_sure",
+          "conseiller_foncier"
+        ],
+        "url": "parcelle_sure"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_dossier_state",
+      "get_regles",
+      "check_document",
+      "evaluer_constructibilite",
+      "preparer_requisition",
+      "preparer_empreinte",
+      "signaler_risque",
+      "enregistrer_avis",
+      "sceller_dossier"
+    ]
+  }
+}
