@@ -1,0 +1,38 @@
+{
+  "_comment": "SEUL fichier à modifier après le déploiement Cloudflare Pages : remplacez chaque 'base' par l'adresse réelle (avec / final), puis lancez `npm run build:sites`, `npm test`, et poussez. Le nom de réseau ne change pas.",
+  "site_principal": "https://pasking2004.github.io/Parcelle-Fiable/",
+  "partenaires": {
+    "domaines": {
+      "dossier": "partners/domaines-demo",
+      "reseau": "domaines_cadastre_demo",
+      "agent": "guichet_domaines_demo",
+      "base": "https://parcelle-domaines-demo.pages.dev/",
+      "libelle": "Domaines et Cadastre (DÉMO)",
+      "libelle_en": "Land Registry (DEMO)"
+    },
+    "notaire": {
+      "dossier": "partners/notaire-demo",
+      "reseau": "notaire_demo",
+      "agent": "etude_notaire_demo",
+      "base": "https://parcelle-notaire-demo.pages.dev/",
+      "libelle": "Notaire (DÉMO)",
+      "libelle_en": "Notary (DEMO)"
+    },
+    "geometre": {
+      "dossier": "partners/geometre-demo",
+      "reseau": "geometre_demo",
+      "agent": "cabinet_geometre_demo",
+      "base": "https://parcelle-geometre-demo.pages.dev/",
+      "libelle": "Géomètre (DÉMO)",
+      "libelle_en": "Surveyor (DEMO)"
+    },
+    "piege": {
+      "dossier": "partners/intermediaire-piege-demo",
+      "reseau": "intermediaire_piege_demo",
+      "agent": "faux_intermediaire_demo",
+      "base": "https://parcelle-intermediaire-piege-demo.pages.dev/",
+      "libelle": "Intermédiaire (DÉMO PIÈGE)",
+      "libelle_en": "Middleman (DEMO TRAP)"
+    }
+  }
+}

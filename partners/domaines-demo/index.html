@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Domaines et Cadastre (DÉMO) — partenaire de démonstration de Parcelle Sûre</title>
+  <meta name="description" content="Guichet de DÉMONSTRATION avec un registre fictif. Pas un service officiel.">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/page.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <div class="bandeau-demo" role="note">DÉMONSTRATION — registre fictif, données synthétiques. Ce n'est PAS le service officiel des Domaines et du Cadastre du Mali.</div>
+  <header>
+    <h1>Domaines et Cadastre (DÉMO)</h1>
+    <p>Guichet de démonstration utilisé par <a id="lien-site-principal" href="https://pasking2004.github.io/Parcelle-Fiable/">Parcelle Sûre</a> pour montrer comment un agent officiel pourrait répondre, avec l'accord de l'acheteur.</p>
+    <p><strong>Seule la réquisition officielle aux Domaines et au Cadastre fait foi</strong> (Ordonnance n°2020-014, art. 190).</p>
+  </header>
+  <main>
+    <section class="carte" aria-labelledby="t-form">
+      <h2 id="t-form">Essayer le registre fictif</h2>
+      <p>Le numéro reste dans votre navigateur : la page calcule son empreinte (SHA-256) et la compare au registre fictif. Numéros de démonstration : <span id="liste-demo"></span>.</p>
+      <form id="form-registre">
+        <label for="numero-demo">Numéro de titre de démonstration</label>
+        <input id="numero-demo" name="numero" autocomplete="off" placeholder="DEMO-1002" maxlength="40" required>
+        <label for="commune">Commune (facultatif)</label>
+        <input id="commune" name="commune" maxlength="80" placeholder="Kati">
+        <button id="bouton-consulter" type="submit">Consulter le registre de démo</button>
+      </form>
+      <div id="resultat-registre" class="resultat" role="status" hidden></div>
+    </section>
+    <section class="carte" aria-labelledby="t-identite">
+      <h2 id="t-identite">Fiche d'identité de ce site</h2>
+      <p>Publiée dans <a href="identite.json">identite.json</a> (façon AgentFacts) : éditeur, statut DÉMO, ce que le site reçoit et ne reçoit jamais, empreinte SHA-256 de son réseau d'agents.</p>
+      <dl class="identite">
+        <dt>Statut</dt><dd>DÉMONSTRATION — pas un service officiel</dd>
+        <dt>Reçoit</dt><dd>une empreinte privée du numéro de titre (jamais le numéro) et, au besoin, la commune</dd>
+        <dt>Ne reçoit jamais</dt><dd>le numéro du titre, le nom de l'acheteur ou du vendeur, un téléphone</dd>
+        <dt>Agent</dt><dd><code>guichet_domaines_demo</code>, lecture seule</dd>
+      </dl>
+    </section>
+    <section id="assistant" class="assistant carte" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Demander au guichet (DÉMO)</h2>
+      <p>L'assistant explique ce que le registre fictif contient. Il ne voit jamais de numéro de titre.</p>
+      <p class="assistant-note">Vos messages et les données de cette page vont au fournisseur d'IA que vous choisissez dans les réglages ci-dessous. Rien ne s'exécute sans votre accord quand une action ne peut pas être annulée.</p>
+      <p id="assistant-status" role="status">Connexion de l'assistant… Si ce message reste, l'assistant n'a pas pu se charger. Le formulaire marche quand même.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>Projet <a href="https://github.com/PasKing2004/Parcelle-Fiable">Parcelle Sûre</a> (Open Agentic Web Challenge). Code MIT, règles CC BY 4.0. Ce n'est pas un avis juridique.</p>
+  </footer>
+</body>
+</html>
