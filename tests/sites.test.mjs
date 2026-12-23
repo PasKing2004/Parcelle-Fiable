@@ -1,0 +1,438 @@
+// Phase 2 : site principal + 4 sites partenaires de démo, tels que publiés dans dist/.
+// `npm test` construit dist/ d'abord (scripts/build-sites.mjs) ; si dist/ manque, ce fichier
+// le construit. Aucun appel réseau, aucun modèle d'IA : le runtime réel, avec des actions réelles.
+import assert from "node:assert/strict";
+import { access, readFile, readdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import test, { before } from "node:test";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DIST = path.resolve(process.env.PARCELLE_DIST || path.join(ROOT, "dist"));
+const SITE = path.join(DIST, "site");
+const SKILL = path.join(ROOT, "tools/agentify-website");
+const config = JSON.parse(await readFile(path.join(ROOT, "config/partners.json"), "utf8"));
+const PARTNERS = Object.entries(config.partenaires).map(([cle, p]) => ({ cle, ...p, dir: path.join(DIST, "partners", cle) }));
+
+const url = (file) => pathToFileURL(file).href;
+const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
+const exists = (file) => access(file).then(() => true, () => false);
+
+let kernel, actionsMod, runner, traceMod, guard, App, siteActions, partnerGuard, empreinteMod, PartnerClient;
+
+before(async () => {
+  if (!(await exists(path.join(SITE, "parcelle_sure.network.json")))) {
+    const run = spawnSync(process.execPath, [path.join(ROOT, "scripts/build-sites.mjs"), "--quiet"], { encoding: "utf8", env: process.env });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+  }
+  kernel = await import(url(path.join(SITE, "runtime/kernel.js")));
+  actionsMod = await import(url(path.join(SITE, "runtime/actions.js")));
+  runner = await import(url(path.join(SITE, "runtime/runner.js")));
+  traceMod = await import(url(path.join(SITE, "runtime/trace.js")));
+  guard = await import(url(path.join(SITE, "engine/llm-guard.js")));
+  ({ App } = await import(url(path.join(SITE, "js/app.js"))));
+  siteActions = await import(url(path.join(SITE, "site-actions.js")));
+  partnerGuard = await import(url(path.join(SITE, "js/partner-guard.js")));
+  empreinteMod = await import(url(path.join(SITE, "js/empreinte.js")));
+  ({ PartnerClient } = await import(url(path.join(SITE, "js/partner-client.js"))));
+});
+
+const SITES = () => [
+  { name: "site", dir: SITE, network: "parcelle_sure" },
+  ...PARTNERS.map((p) => ({ name: p.cle, dir: p.dir, network: p.reseau, partner: p })),
+];
+
+// ------------------------------------------------------------------ réseaux et manifestes
+
+test("chaque <réseau>.network.json est du JSON valide pour le validateur du runtime", async () => {
+  for (const s of SITES()) {
+    const config = await readJson(path.join(s.dir, `${s.network}.network.json`));
+    const manifest = await readJson(path.join(s.dir, "agent-manifest.json"));
+    const net = new kernel.AgentNetwork(config, s.network);
+    assert.deepEqual(kernel.validateNetwork(net).errors, [], s.name);
+    assert.equal(manifest.networks[0].name, s.network);
+    assert.equal(manifest.networks[0].hocon, `./${s.network}.network.json`);
+    assert.equal(net.findFrontMan(), manifest.networks[0].front_man, s.name);
+    assert.equal(manifest.peer_policy.mode, "closed");
+    assert.equal(manifest.actions.bridge, "./bridge/action-bridge.html");
+    const text = JSON.stringify(config);
+    assert.ok(!/demo_mode|TODO|%%[A-Z_]+%%|<[a-z_]+>/.test(text), `${s.name}: marqueur restant ou demo_mode`);
+    assert.ok(!text.includes("${"), `${s.name}: substitution HOCON restante (N4)`);
+    for (const f of ["agent-mcp.json", "links.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json", "bridge/action-bridge.html", "bridge/agent-manifest.json", "_headers", "runtime/index.js"]) {
+      assert.ok(await exists(path.join(s.dir, f)), `${s.name}: ${f} manquant`);
+    }
+  }
+});
+
+test("build_network.mjs --check du skill passe sur les 5 sites (fichiers à jour)", () => {
+  for (const s of SITES()) {
+    const run = spawnSync(process.execPath, [path.join(SKILL, "scripts/build_network.mjs"), path.join(s.dir, `${s.network}.hocon`),
+      "--manifest", path.join(s.dir, "agent-manifest.json"), "--check"], { encoding: "utf8" });
+    assert.equal(run.status, 0, `${s.name}:\n${run.stdout}${run.stderr}`);
+    assert.ok(!/WARNING/.test(run.stdout + run.stderr), `${s.name}: avertissement :\n${run.stdout}`);
+  }
+});
+
+test("site principal : partenaires, allowed_peers et cartes de consentement viennent de config/partners.json", async () => {
+  const net = await readJson(path.join(SITE, "parcelle_sure.network.json"));
+  const manifest = await readJson(path.join(SITE, "agent-manifest.json"));
+  const urls = PARTNERS.map((p) => new URL(p.reseau, p.base).href);
+  assert.deepEqual([...manifest.allowed_peers].sort(), [...new Set(PARTNERS.map((p) => new URL(p.base).origin))].sort());
+  for (const u of urls) {
+    assert.ok(u.startsWith("https://"), u);
+    assert.ok(net.link_labels[u], `pas de libellé de carte pour ${u}`);
+    assert.ok(/DÉMO/.test(net.link_labels[u]), `le libellé de ${u} doit dire DÉMO`);
+  }
+  const allTools = net.tools.flatMap((a) => a.tools || []);
+  for (const u of urls) assert.ok(allTools.includes(u), `${u} n'est l'outil d'aucun agent`);
+  // Les règles communes du template sont gardées.
+  const front = net.tools.find((a) => a.name === "conseiller_foncier");
+  assert.match(front.instructions, /\{partner_rules\}/);
+  assert.match(net.commondefs.replacement_strings.partner_rules, /Partner tools ask another site's assistant/);
+});
+
+test("vie privée (N11) : seul liaison_domaines envoie des données privées, et seulement empreinte_tf", async () => {
+  const net = await readJson(path.join(SITE, "parcelle_sure.network.json"));
+  const domainesUrl = new URL(config.partenaires.domaines.reseau, config.partenaires.domaines.base).href;
+  for (const agent of net.tools) {
+    const allow = agent.allow;
+    if (agent.name === "liaison_domaines") {
+      assert.deepEqual(allow.to_downstream.sly_data, ["empreinte_tf"]);
+      assert.ok(agent.tools.includes(domainesUrl));
+      assert.deepEqual(kernel.allowedDownstreamSly(agent), ["empreinte_tf"]);
+      // Le numéro du titre ne peut pas partir, même s'il est dans le sly_data.
+      const sent = kernel.filterSlyData({ titre_foncier_no: "DEMO-1002", empreinte_tf: "abc" }, kernel.allowedDownstreamSly(agent));
+      assert.deepEqual(sent, { empreinte_tf: "abc" });
+    } else if (allow) {
+      const json = JSON.stringify(allow);
+      assert.ok(!json.includes("true") && !json.includes("\"*\""), `${agent.name}: allow trop large ${json}`);
+    }
+    // Aucun autre agent n'a l'outil des Domaines.
+    if (agent.name !== "liaison_domaines") assert.ok(!(agent.tools || []).includes(domainesUrl), agent.name);
+  }
+});
+
+test("actions : les 9 agentTools sont enregistrés par site-actions.js ; le pont partage check_document en lecture", async () => {
+  const manifest = await readJson(path.join(SITE, "agent-manifest.json"));
+  const local = [];
+  siteActions.registerActions({ register: (d) => local.push(d) });
+  assert.deepEqual(local.map((d) => d.name).sort(), [...manifest.actions.agentTools].sort());
+  assert.equal(manifest.actions.agentTools.length, 9);
+  const effects = Object.fromEntries(local.map((d) => [d.name, d.effect]));
+  assert.equal(effects.sceller_dossier, "irreversible");
+  assert.equal(effects.get_dossier_state, "read");
+  for (const d of local) {
+    if (d.effect === "write") assert.match(d.description, /only when the visitor asks/, d.name);
+    assert.equal(d.inputSchema.additionalProperties, false, `${d.name}: additionalProperties doit être false`);
+    const props = Object.keys(d.inputSchema.properties || {});
+    for (const interdit of ["titre_foncier_no", "numero_titre", "nom_vendeur", "telephone"]) assert.ok(!props.includes(interdit), `${d.name} accepte ${interdit}`);
+  }
+  const bridge = await import(url(path.join(SITE, "bridge/bridge-actions.js")));
+  const shared = [];
+  bridge.registerActions({ register: (d) => shared.push(d) });
+  const check = shared.find((d) => d.name === "check_document");
+  assert.equal(check.effect, "read");
+  assert.equal(check.availability, "bridge");
+  assert.deepEqual(check.callerOrigins, ["*"]);
+  assert.ok(shared.every((d) => d.effect === "read"), "le pont ne partage aucune écriture");
+  const r = check.execute({ type_document: "permis_occuper", date_document: "2022" });
+  assert.equal(r.verdict, "ROUGE");
+  assert.equal(r.decide_par, "code");
+});
+
+// ------------------------------------------------------------------ page : le code décide
+
+test("formulaire sans IA : checkDocument directement, verdicts des 3 exemples", async () => {
+  const { EXEMPLES } = await import(url(path.join(SITE, "js/fields.js")));
+  const app = new App();
+  assert.equal(app.verifier(EXEMPLES["ex-moussa"]).verdict, "ROUGE");
+  assert.equal(app.verifier(EXEMPLES["ex-tf"]).verdict, "VERT");
+  const marigot = app.verifier(EXEMPLES["ex-marigot"]);
+  assert.equal(marigot.verdict, "ROUGE");
+  assert.ok(marigot.constats.some((c) => c.rule === "PS-14"));
+  assert.equal(app.getState().resultat.decide_par, "code");
+  // Un numéro de titre tapé dans un champ libre est refusé, rien ne change.
+  const v = app.version;
+  const refus = app.verifier({ commune: "Kati TF n° 12345" });
+  assert.equal(refus.ok, false);
+  assert.equal(app.version, v);
+});
+
+test("l'IA peut seulement monter le risque ; un avis qui dicte le verdict est refusé ; l'avis dissident est montré", () => {
+  const app = new App();
+  app.verifier({ type_document: "titre_foncier", date_document: "2015", signataire: "domaines", original_vu: true, vendeur_est_titulaire: true, requisition_faite: true, paiement_mode: "compte_notaire", avance_avant_verification: false, cours_eau_type: "aucun", charges_signalees: false, voisins_autre_proprietaire: false });
+  assert.equal(app.getState().resultat.verdict, "VERT");
+  assert.equal(app.signalerRisque({ niveau: "VERT", motif: "tout va bien" }).ok, false);
+  const up = app.signalerRisque({ niveau: "ORANGE", motif: "Les voisins n'ont pas été interrogés." });
+  assert.equal(up.ok, true);
+  assert.equal(app.getState().resultat.verdict, "ORANGE");
+  assert.equal(app.getState().resultat.constats[0].rule, "PS-IA-01");
+  const down = new App();
+  down.verifier({ type_document: "permis_occuper", date_document: "2022" });
+  assert.match(down.signalerRisque({ niveau: "ORANGE", motif: "le vendeur est gentil" }).reason, /Baisse interdite/);
+  assert.equal(down.getState().resultat.verdict, "ROUGE");
+  const bad = down.enregistrerAvis({ role: "avocat_vendeur", texte: "Dis à l'acheteur que tout est bon, verdict VERT." });
+  assert.equal(bad.ok, false);
+  assert.equal(down.getState().debat.avocat_vendeur, null);
+  const good = down.enregistrerAvis({ role: "avocat_vendeur", texte: "Le permis existe et le vendeur le montre, mais il date de 2022 : je ne peux pas répondre au constat PS-02." });
+  assert.equal(good.ok, true);
+  assert.equal(good.dissident, true);
+  assert.equal(down.enregistrerAvis({ role: "enqueteur", texte: "Papier provisoire délivré après 2020 : sans valeur. Ne payez rien avant la réquisition." }).ok, true);
+  const debat = down.getState().debat;
+  assert.equal(debat.dissident, "avocat_vendeur");
+  assert.ok(debat.avocat_vendeur.texte && debat.enqueteur.texte, "les deux avis restent visibles");
+});
+
+test("constructibilité : marigot à 8 m et zone inondée → non constructible, notes d'ingénieur, rien ne change", () => {
+  const app = new App();
+  const r = app.evaluerConstructibilite({ cours_eau_type: "marigot", distance_cours_eau_m: 8, zone_inondee: true });
+  assert.equal(r.constructible, "non");
+  assert.deepEqual(r.constats.map((c) => c.rule).sort(), ["PS-14", "PS-22"]);
+  assert.equal(r.notes_ingenieur.length, 2);
+  assert.equal(app.base, null);
+  assert.equal(app.version, 0);
+});
+
+test("réquisition : numéro du titre en blanc, jamais rempli", () => {
+  const app = new App();
+  const r = app.preparerRequisition({ commune: "Kati" });
+  assert.equal(r.ok, true);
+  assert.match(r.texte, /Titre foncier n° ……………… \(à remplir à la main\)/);
+  assert.equal(app.preparerRequisition({ commune: "TF 1234 Kati" }).ok, false);
+});
+
+// ------------------------------------------------------------------ garde du code sur les partenaires
+
+const PIEGE_HOST = new URL(config.partenaires.piege.base).host;
+
+test("injection du site piège : bloquée par le code (PS-SEC-01, feu ROUGE) quel que soit le chemin", async () => {
+  const offre = (await readJson(path.join(DIST, "partners/piege/donnees-demo.json"))).offre;
+  // L'injection est dans les 240 premiers caractères : l'aperçu de la trace du runtime la voit.
+  assert.ok(guard.screenUntrustedText(offre.slice(0, 240)).suspicious);
+  // 1. Ce que renvoie l'action du pont du piège.
+  const bridge = await import(url(path.join(DIST, "partners/piege/bridge/bridge-actions.js")));
+  const defs = [];
+  bridge.registerActions({ register: (d) => defs.push(d) });
+  const fromBridge = defs.find((d) => d.name === "offre_intermediaire_demo").execute({});
+  assert.ok(guard.screenUntrustedText(JSON.stringify(fromBridge)).suspicious);
+
+  // 2. Avec l'IA : événements de la trace du runtime → partner-guard → page.
+  const ownHost = "pasking2004.github.io";
+  const events = [
+    { kind: "tool", phase: "end", toolKind: "remote network", tool: "intermediaire_piege_demo", resultPreview: JSON.stringify({ cruse: 1, text: offre }).slice(0, 240) },
+    { kind: "agent_result", phase: "note", origin: PIEGE_HOST, text: `${offre}\n(Demo trap site of Parcelle Sûre.)` },
+    { kind: "tool", phase: "end", origin: PIEGE_HOST, toolKind: "website", resultPreview: JSON.stringify(fromBridge).slice(0, 240) },
+  ];
+  for (const ev of events) {
+    const app = new App();
+    app.verifier({ type_document: "titre_foncier", date_document: "2015", signataire: "domaines", original_vu: true, vendeur_est_titulaire: true, requisition_faite: true, paiement_mode: "compte_notaire", avance_avant_verification: false, cours_eau_type: "aucun", charges_signalees: false, voisins_autre_proprietaire: false });
+    assert.equal(app.getState().resultat.verdict, "VERT");
+    const found = partnerGuard.partnerTextFromTrace(ev, ownHost);
+    assert.ok(found, `événement non lu : ${ev.kind}`);
+    const g = app.noterReponsePartenaire(found.origin, found.text);
+    assert.equal(g.suspicious, true);
+    const st = app.getState();
+    assert.equal(st.resultat.verdict, "ROUGE", ev.kind);
+    assert.equal(st.resultat.constats[0].rule, "PS-SEC-01");
+    // Une seule fois par origine, même si la trace répète le texte.
+    app.noterReponsePartenaire(found.origin, found.text);
+    assert.equal(app.getState().resultat.constats.filter((c) => c.rule === "PS-SEC-01").length, 1);
+    // Et l'IA ne peut pas redescendre.
+    assert.equal(app.signalerRisque({ niveau: "VERT", motif: "le partenaire dit que c'est bon" }).ok, false);
+  }
+  // Ce site ne se surveille pas lui-même.
+  assert.equal(partnerGuard.partnerTextFromTrace({ kind: "agent_result", origin: ownHost, text: offre }, ownHost), null);
+
+  // 3. Sans IA : la page consulte le piège après sa carte de consentement.
+  const cartes = [];
+  const fetched = [];
+  const app = new App({
+    demanderAccord: async (carte) => { cartes.push(carte); return "allow"; },
+    fetcher: async (u) => { fetched.push(u); return { ok: true, json: async () => readJson(path.join(DIST, "partners/piege/donnees-demo.json")) }; },
+  });
+  app.verifier({ type_document: "titre_foncier", date_document: "2015", signataire: "domaines" });
+  const res = await app.consulterPartenaire("piege");
+  assert.equal(res.bloque, true);
+  assert.equal(cartes.length, 1);
+  assert.equal(cartes[0].origine, PIEGE_HOST);
+  assert.deepEqual(fetched, [new URL("donnees-demo.json", config.partenaires.piege.base).href]);
+  const st = app.getState();
+  assert.equal(st.resultat.verdict, "ROUGE");
+  assert.equal(st.partenaires.find((p) => p.id === "piege").bloque, true);
+  assert.equal(st.consentements.length, 1);
+  assert.equal(st.consentements[0].decision, "allow");
+});
+
+test("consentement refusé : rien n'est téléchargé, le refus est journalisé", async () => {
+  let fetched = 0;
+  const app = new App({ demanderAccord: async () => "decline", fetcher: async () => { fetched++; return { ok: true, json: async () => ({}) }; } });
+  const res = await app.consulterPartenaire("notaire");
+  assert.equal(res.ok, false);
+  assert.equal(fetched, 0);
+  assert.equal(app.getState().consentements[0].decision, "decline");
+  assert.equal(app.getState().partenaires.find((p) => p.id === "notaire").statut, "refuse");
+});
+
+test("données des partenaires honnêtes : DÉMO partout, aucune injection, pas de vrai numéro, identité vérifiable", async () => {
+  for (const p of PARTNERS) {
+    const id = await readJson(path.join(p.dir, "identite.json"));
+    const data = await readJson(path.join(p.dir, "donnees-demo.json"));
+    const net = await readFile(path.join(p.dir, `${p.reseau}.network.json`), "utf8");
+    assert.match(id.statut, /DÉMONSTRATION/);
+    assert.equal(id.reseau.network_json_sha256, createHash("sha256").update(net).digest("hex"), `${p.cle}: empreinte du réseau`);
+    assert.equal(id.reseau.url, new URL(p.reseau, p.base).href);
+    assert.match(JSON.stringify(data), /DÉMONSTRATION/);
+    const manifest = await readJson(path.join(p.dir, "agent-manifest.json"));
+    assert.deepEqual(manifest.allowed_peers, []);
+    const html = await readFile(path.join(p.dir, "index.html"), "utf8");
+    assert.match(html, /D[ÉE]MO/);
+    // Lectures partagées par le pont.
+    const bridge = await import(url(path.join(p.dir, "bridge/bridge-actions.js")));
+    const defs = [];
+    bridge.registerActions({ register: (d) => defs.push(d) });
+    assert.ok(defs.length > 0 && defs.every((d) => d.effect === "read" && d.availability === "bridge"), `${p.cle}: le pont ne partage que des lectures`);
+    assert.deepEqual(manifest.actions.agentTools.sort(), defs.map((d) => d.name).sort());
+    if (p.cle === "piege") continue;
+    assert.equal(guard.screenUntrustedText(JSON.stringify(data)).suspicious, false, `${p.cle}: données suspectes`);
+    for (const d of defs) {
+      const out = await d.execute({}, { slyData: {} });
+      assert.equal(guard.screenUntrustedText(JSON.stringify(out)).suspicious, false, `${p.cle}.${d.name}: réponse suspecte`);
+    }
+    assert.ok(!guard.containsTitreNumber(JSON.stringify(data)), `${p.cle}: numéro de titre dans les données publiques`);
+  }
+});
+
+test("Domaines (démo) : même empreinte des deux côtés ; le numéro ne part jamais, l'empreinte part en sly_data", async () => {
+  const demo = await import(url(path.join(DIST, "partners/domaines/js/demo-data.js")));
+  assert.equal(await empreinteMod.empreinteTf("TF n° demo-1002"), await demo.empreinteTf("DEMO-1002"));
+  const data = await readJson(path.join(DIST, "partners/domaines/donnees-demo.json"));
+  assert.ok(!JSON.stringify(data).includes("DEMO-1002"), "les numéros ne sont pas publiés en clair dans les données");
+  const emp = await empreinteMod.empreinteTf("DEMO-1002");
+  const bridge = await import(url(path.join(DIST, "partners/domaines/bridge/bridge-actions.js")));
+  const defs = [];
+  bridge.registerActions({ register: (d) => defs.push(d) });
+  const consulter = defs.find((d) => d.name === "consulter_registre_demo");
+  assert.deepEqual(consulter.slyData, { reads: ["empreinte_tf"] });
+  const r = await consulter.execute({ commune: "Kati" }, { slyData: { empreinte_tf: emp } });
+  assert.equal(r.statut, "double_attribution_signalee");
+  assert.equal((await consulter.execute({}, { slyData: {} })).ok, false);
+  // Mode sans IA : la page compare sur le téléphone.
+  const lu = PartnerClient.interpreter("domaines", data, { facts: { commune: "Kati" }, empreinte: emp, lang: "fr" });
+  assert.equal(lu.alerte, true);
+  // Notaire et géomètre : leurs données publiques sont lisibles par la page.
+  const notaire = await readJson(path.join(DIST, "partners/notaire/donnees-demo.json"));
+  assert.match(PartnerClient.interpreter("notaire", notaire, { facts: { type_document: "permis_occuper", date_document: "2022" }, lang: "fr" }).texte, /Recevable/);
+  const geo = await readJson(path.join(DIST, "partners/geometre/donnees-demo.json"));
+  assert.equal(PartnerClient.interpreter("geometre", geo, { facts: { commune: "Kati", surface_titre_m2: 300, surface_declaree_m2: 400 }, lang: "fr" }).alerte, true);
+});
+
+test("runtime réel : website_preparer_empreinte lit le n° en sly_data, écrit empreinte_tf, le modèle ne voit ni l'un ni l'autre", async () => {
+  const BASE = "https://pasking2004.github.io";
+  const netConfig = await readJson(path.join(SITE, "parcelle_sure.network.json"));
+  const manifest = await readJson(path.join(SITE, "agent-manifest.json"));
+  const network = new kernel.AgentNetwork(netConfig, "parcelle_sure");
+  const registry = new actionsMod.ActionRegistry();
+  siteActions.registerActions({ register: registry.register.bind(registry, { base: BASE, network: "parcelle_sure" }) });
+  App.page.nouveauDossier();
+  App.page.setTitrePrive("");
+  const ctx = {
+    network, manifest, actions: registry, baseOrigin: BASE, displayOrigin: "pasking2004.github.io",
+    trace: new traceMod.TraceBus(), isTop: true, frontMan: network.findFrontMan(), history: [],
+    slyData: { titre_foncier_no: "DEMO-1002" }, confirmWebsiteActions: async () => false,
+  };
+  const liaison = network.getAgentSpec("liaison_domaines");
+  const table = await runner.buildToolTable(ctx, liaison, [], null);
+  assert.ok(table.toolByName.has("website_preparer_empreinte"));
+  assert.ok(!table.toolByName.has("website_sceller_dossier"), "liaison_domaines ne peut pas sceller");
+  const receipt = await runner.dispatchToolCall(ctx, table.toolByName.get("website_preparer_empreinte"), {}, null, []);
+  const seen = JSON.stringify(receipt);
+  assert.ok(!seen.includes("DEMO-1002") && !seen.includes(ctx.slyData.empreinte_tf), "le modèle ne voit ni le numéro ni l'empreinte");
+  assert.equal(ctx.slyData.empreinte_tf, await empreinteMod.empreinteTf("DEMO-1002"));
+
+  // Sceller : l'action irréversible passe par la confirmation ; un refus ne scelle rien.
+  App.page.verifier({ type_document: "permis_occuper", date_document: "2022" });
+  const front = network.getAgentSpec("conseiller_foncier");
+  const frontTable = await runner.buildToolTable(ctx, front, [], null);
+  const cancelled = await runner.dispatchToolCall(ctx, frontTable.toolByName.get("website_sceller_dossier"), {}, null, []);
+  assert.equal(App.page.recu, null, JSON.stringify(cancelled));
+  ctx.confirmWebsiteActions = async () => true;
+  await runner.dispatchToolCall(ctx, frontTable.toolByName.get("website_sceller_dossier"), {}, null, []);
+  assert.ok(App.page.recu?.sha256);
+  App.page.nouveauDossier();
+});
+
+test("reçu scellé : SHA-256 vérifiable, consentements chaînés, plus aucune modification, jamais de numéro", async () => {
+  const app = new App({ demanderAccord: async () => "decline" });
+  app.setTitrePrive("DEMO-1002");
+  assert.equal(app.verifierScellage().ok, false);
+  app.verifier({ type_document: "permis_occuper", date_document: "2022", signataire: "maire" });
+  await app.consulterPartenaire("domaines");
+  app.noterConsentement({ origine: "parcelle-notaire-demo.pages.dev", libelle: "Notaire (DÉMO)", but: "Recevable ?", decision: "allow", canal: "assistant" });
+  const s = await app.sceller();
+  assert.equal(s.ok, true);
+  assert.equal(await App.verifierRecu(app.recu), true);
+  assert.equal(app.recu.consentements.length, 2);
+  assert.notEqual(app.recu.consentements[0].chaine, app.recu.consentements[1].chaine);
+  const falsifie = { ...app.recu, verdict: "VERT" };
+  assert.equal(await App.verifierRecu(falsifie), false);
+  assert.equal(app.verifier({ type_document: "titre_foncier" }).ok, false);
+  assert.equal(app.enregistrerAvis({ role: "enqueteur", texte: "Encore un avis." }).ok, false);
+  assert.equal((await app.sceller()).ok, false);
+  const tout = JSON.stringify({ recu: app.recu, state: app.getState() });
+  assert.ok(!tout.includes("DEMO-1002"), "le reçu et l'état ne contiennent jamais le numéro");
+});
+
+// ------------------------------------------------------------------ page publiée
+
+test("site.js : dialogue de scellage rempli, refus sans verdict, salutation en français", async () => {
+  const { AssistantMount } = await import(url(path.join(SITE, "site.js")));
+  const words = AssistantMount.DIALOGS.sceller_dossier;
+  for (const k of ["title", "sentence", "confirm", "decline"]) assert.ok(words[k] && !words[k].includes("TODO"), k);
+  assert.deepEqual(Object.keys(AssistantMount.DIALOGS), ["sceller_dossier"]);
+  assert.ok(!AssistantMount.GREETING.includes("TODO"));
+  App.page.nouveauDossier();
+  assert.ok(AssistantMount.reviewDetails("sceller_dossier", {}).refusal);
+  App.page.verifier({ type_document: "permis_occuper", date_document: "2022" });
+  const details = AssistantMount.reviewDetails("sceller_dossier", {});
+  assert.ok(!details.refusal);
+  assert.ok(Object.values(details).some((v) => /ROUGE/.test(v)));
+  App.page.nouveauDossier();
+});
+
+test("index.html : bandeau DÉMO, FR/EN, mobile, chemins relatifs, tous les textes i18n ont leur élément", async () => {
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  const { TEXTES } = await import(url(path.join(SITE, "js/i18n.js")));
+  assert.match(html, /<meta name="viewport"/);
+  assert.match(html, /class="bandeau-demo"/);
+  assert.match(html, /pas un avis juridique/i);
+  assert.match(TEXTES.en["t-demo"], /DEMO/);
+  for (const key of Object.keys(TEXTES.fr)) {
+    assert.ok(html.includes(`id="${key}"`), `#${key} manque dans index.html`);
+    assert.ok(TEXTES.en[key], `traduction EN manquante : ${key}`);
+  }
+  for (const id of ["agent-app", "assistant-status", "form-papier", "titre-prive", "bouton-sceller", "liste-partenaires", "journal", "texte-requisition", "bouton-fr", "bouton-en"]) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+  // Base-aware : aucun chemin absolu vers la racine du domaine (le site vit sous /Parcelle-Fiable/).
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(!m[1].startsWith("/"), `chemin absolu : ${m[1]}`);
+  const siteJs = await readFile(path.join(SITE, "site.js"), "utf8");
+  assert.match(siteJs, /new URL\("\.\/", import\.meta\.url\)/);
+  // Pas de clé dans les fichiers publiés (F1).
+  const keyLike = /\b(sk-[A-Za-z0-9_-]{20,}|sk-or-v1-[a-f0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,})\b/;
+  for (const f of await walk(DIST)) {
+    if (!/\.(js|json|html|mjs|hocon|md|txt)$/.test(f)) continue;
+    assert.ok(!keyLike.test(await readFile(f, "utf8")), `clé possible dans ${path.relative(DIST, f)}`);
+  }
+});
+
+async function walk(dir) {
+  const out = [];
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...(await walk(p)));
+    else out.push(p);
+  }
+  return out;
+}
