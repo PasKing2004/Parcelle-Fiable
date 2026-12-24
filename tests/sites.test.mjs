@@ -411,7 +411,10 @@ test("index.html : bandeau DÉMO, FR/EN, mobile, chemins relatifs, tous les text
   assert.match(html, /<meta name="viewport"/);
   assert.match(html, /class="bandeau-demo"/);
   assert.match(html, /pas un avis juridique/i);
-  assert.match(TEXTES.en["t-demo"], /DEMO/);
+  // Le bandeau porte la pastille DÉMO / DEMO dans les deux langues, à côté du texte.
+  assert.match(html, /class="pastille-demo" id="t-demo-pastille"/);
+  assert.match(TEXTES.fr["t-demo-pastille"], /DÉMO/);
+  assert.match(TEXTES.en["t-demo-pastille"], /DEMO/);
   for (const key of Object.keys(TEXTES.fr)) {
     assert.ok(html.includes(`id="${key}"`), `#${key} manque dans index.html`);
     assert.ok(TEXTES.en[key], `traduction EN manquante : ${key}`);
@@ -440,3 +443,72 @@ async function walk(dir) {
   }
   return out;
 }
+
+// ------------------------------------------------------------------ design « niveau 100 » (24/12)
+
+test("Domaines sans numéro de titre : la page dit « rien à vérifier, signal d'alerte », sans carte ni requête", async () => {
+  let cartes = 0;
+  let fetched = 0;
+  const app = new App({ demanderAccord: async () => { cartes++; return "allow"; }, fetcher: async () => { fetched++; return { ok: true, json: async () => ({}) }; } });
+  app.verifier({ type_document: "permis_occuper", date_document: "2022" });
+  const r1 = await app.consulterPartenaire("domaines");
+  assert.equal(r1.ok, false);
+  assert.equal(r1.sans_numero, true);
+  assert.match(r1.reason, /Pas de titre foncier = rien à vérifier aux Domaines : c'est un signal d'alerte/);
+  app.verifier({ type_document: "titre_foncier", date_document: "2015" });
+  const r2 = await app.consulterPartenaire("domaines");
+  assert.match(r2.reason, /Pas de numéro de titre = rien à vérifier aux Domaines : c'est un signal d'alerte/);
+  assert.equal(cartes, 0, "aucune carte de consentement : rien ne part");
+  assert.equal(fetched, 0, "aucune requête");
+  assert.equal(app.getState().consentements.length, 0);
+  const etat = app.getState().partenaires.find((p) => p.id === "domaines");
+  assert.equal(etat.statut, "non_contacte");
+  assert.equal(etat.alerte, true);
+  // Avec un numéro, la carte de consentement revient.
+  app.setTitrePrive("DEMO-1002");
+  await app.consulterPartenaire("domaines");
+  assert.equal(cartes, 1);
+});
+
+test("frise du travail : durées réelles mesurées (lire, règles, débat, sceller), remises à zéro par « Nouveau dossier »", async () => {
+  const app = new App({ demanderAccord: async () => "decline" });
+  assert.equal(app.chrono, null);
+  app.verifier({ type_document: "permis_occuper", date_document: "2022", commune: "Kati" });
+  for (const k of ["lire_ms", "regles_ms", "debat_ms"]) assert.ok(Number.isFinite(app.chrono[k]) && app.chrono[k] >= 0, k);
+  assert.equal(app.chrono.sceller_ms, null);
+  await app.sceller();
+  assert.ok(Number.isFinite(app.chrono.sceller_ms));
+  app.nouveauDossier();
+  assert.equal(app.chrono, null);
+  assert.equal(app.enAttente, null);
+});
+
+test("textes FR/EN : mêmes clés dynamiques dans les deux langues ; durées lisibles", async () => {
+  const { MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  assert.deepEqual(Object.keys(MOTS.fr).sort(), Object.keys(MOTS.en).sort());
+  assert.deepEqual(Object.keys(MOTS.fr.tl).sort(), Object.keys(MOTS.en.tl).sort());
+  assert.equal(MOTS.fr.ms(0.42), "0,4 ms");
+  assert.equal(MOTS.fr.ms(0.01), "< 0,1 ms");
+  assert.equal(MOTS.en.ms(2100), "2.1 s");
+  assert.match(MOTS.fr.pret_notaire, /Prêt pour le notaire/);
+  assert.equal(MOTS.fr.tampon, "BLOQUÉ");
+});
+
+test("page : polices locales (aucun appel externe), mouvement réduit respecté, cibles 44 px, contraste des couleurs de la charte", async () => {
+  const css = await readFile(path.join(SITE, "styles.css"), "utf8");
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  for (const f of ["inter-latin.woff2", "fraunces-600-latin.woff2", "jetbrainsmono-500-latin.woff2", "LICENCES.md"]) assert.ok(await exists(path.join(SITE, "fonts", f)), f);
+  assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(css + html), "aucune police chargée depuis un autre site");
+  assert.match(css, /font-display: swap/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /\[hidden\] \{ display: none !important; \}/);
+  assert.match(css, /min-height: 44px/);
+  // Contraste AA des paires de la charte (texte normal ≥ 4,5:1).
+  const lum = (hex) => { const c = hex.match(/\w\w/g).map((x) => parseInt(x, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const [fg, bg] of [["15201B", "FAF7F0"], ["4F5B55", "FAF7F0"], ["4F5B55", "FFFFFF"], ["FFFFFF", "0F5C46"], ["F5C26B", "15201B"], ["1D4ED8", "FFFFFF"], ["B42318", "FEF3F2"], ["B54708", "FFFAEB"], ["067647", "ECFDF3"]]) {
+    assert.ok(ratio(fg, bg) >= 4.5, `#${fg} sur #${bg} : ${ratio(fg, bg).toFixed(2)}`);
+  }
+  // Les éléments que la frise, la checklist et le sceau remplissent existent.
+  for (const id of ["feu-bloc", "timeline", "tl-resume", "progression", "prog-barre", "pret-notaire", "a-faire", "recu-hash", "bouton-copier", "bouton-imprimer-recu"]) assert.ok(html.includes(`id="${id}"`), id);
+});

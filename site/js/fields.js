@@ -30,7 +30,7 @@ export const LIBELLES = {
     zone_inondee: "La zone est-elle inondée en saison des pluies ?", ligne_haute_tension: "Une ligne haute tension passe-t-elle au-dessus ou tout près ?",
     reserve_equipement_public: "Le terrain est-il prévu pour une école, un marché, un espace vert ?", emprise_route: "Le terrain est-il dans l'emprise d'une route prévue ?",
     surface_declaree_m2: "Surface annoncée (m²)", surface_titre_m2: "Surface écrite sur le titre (m²)",
-    inconnu: "Je ne sais pas", oui: "Oui", non: "Non",
+    inconnu: "Je ne sais pas / non indiqué", oui: "Oui", non: "Non", vide: "Non indiqué par le vendeur",
   },
   en: {
     type_document: "Paper type", date_document: "Issue date (DD/MM/YYYY or YYYY)", signataire: "Who signed it?",
@@ -45,7 +45,7 @@ export const LIBELLES = {
     zone_inondee: "Does the area flood in the rainy season?", ligne_haute_tension: "Does a high-voltage line pass over or close by?",
     reserve_equipement_public: "Is the land reserved for a school, market or green space?", emprise_route: "Is the land inside a planned road's right-of-way?",
     surface_declaree_m2: "Announced area (m²)", surface_titre_m2: "Area written on the title (m²)",
-    inconnu: "I don't know", oui: "Yes", non: "No",
+    inconnu: "I don't know / not given", oui: "Yes", non: "No", vide: "Not given by the seller",
   },
 };
 
@@ -78,3 +78,70 @@ export const EXEMPLES = {
 };
 
 export const TOUS_LES_CHAMPS = Object.values(GROUPES).flat();
+
+// Une ligne d'aide sous chaque champ : où trouver l'information, pourquoi elle compte.
+export const AIDES = {
+  fr: {
+    type_document: "Le nom écrit en haut du papier.",
+    date_document: "La date de signature ou de délivrance. L'année suffit.",
+    signataire: "Regardez le tampon et la signature en bas du papier.",
+    original_vu: "Une photocopie ou une photo ne suffit pas : demandez l'original.",
+    requisition_faite: "La réquisition demande l'état du titre au Bureau des Domaines (environ 5 000 FCFA).",
+    lot_issu_titre_mere: "Souvent écrit « morcellement du TF n° … ».",
+    plan_morcellement_approuve: "Le plan doit porter le visa des Domaines et du Cadastre.",
+    charges_signalees: "Elles figurent sur l'état délivré par les Domaines.",
+    numeros_lots_incoherents: "Comparez avec les papiers des voisins ou le plan de lotissement.",
+    vendeur_est_titulaire: "Comparez le nom avec sa pièce d'identité.",
+    mandat_notarie: "Utile seulement si le vendeur n'est pas le titulaire.",
+    titulaire_decede: "Si oui, il faut un jugement d'hérédité.",
+    jugement_heredite: "Délivré par le tribunal : demandez-en une copie.",
+    titre_mute_heritiers: "Sans mutation, les héritiers ne peuvent pas vendre seuls.",
+    vendeur_presse: "La pression est une technique courante d'arnaque.",
+    se_reclame_organisme_public: "Un vrai organisme ne vend pas en dehors de ses bureaux.",
+    voisins_autre_proprietaire: "Demandez aux voisins et au chef de quartier.",
+    paiement_mode: "Payer sur le compte d'un notaire protège l'acheteur.",
+    avance_avant_verification: "Acompte, « frais de dossier »… avant toute vérification.",
+    commune: "Où se trouve le terrain.",
+    cours_eau_type: "Marigot, fleuve… même à sec une partie de l'année.",
+    distance_cours_eau_m: "Mesurée par un géomètre. Sous 10 m (marigot) ou 25 m (fleuve), on ne construit pas.",
+    zone_inondee: "Demandez aux voisins ce qui se passe en août.",
+    ligne_haute_tension: "Regardez au-dessus du terrain et autour.",
+    reserve_equipement_public: "Le plan d'urbanisme de la mairie le dit.",
+    emprise_route: "Le plan d'urbanisme de la mairie le dit.",
+    surface_declaree_m2: "La surface que le vendeur annonce.",
+    surface_titre_m2: "Le chiffre écrit sur le titre. Un grand écart demande un bornage.",
+  },
+  en: {
+    type_document: "The name written at the top of the paper.",
+    date_document: "The signing or issue date. The year is enough.",
+    signataire: "Look at the stamp and signature at the bottom of the paper.",
+    original_vu: "A photocopy or photo is not enough: ask for the original.",
+    requisition_faite: "The request asks the Land Registry for the title's status (about 5,000 FCFA).",
+    lot_issu_titre_mere: "Often written \"subdivision of TF no. …\".",
+    plan_morcellement_approuve: "The plan must carry the Land Registry's approval.",
+    charges_signalees: "They appear on the status issued by the Land Registry.",
+    numeros_lots_incoherents: "Compare with the neighbours' papers or the subdivision plan.",
+    vendeur_est_titulaire: "Compare the name with their ID card.",
+    mandat_notarie: "Only useful if the seller is not the holder.",
+    titulaire_decede: "If yes, an inheritance judgment is needed.",
+    jugement_heredite: "Issued by the court: ask for a copy.",
+    titre_mute_heritiers: "Without a transfer, the heirs cannot sell alone.",
+    vendeur_presse: "Pressure is a common scam technique.",
+    se_reclame_organisme_public: "A real public body does not sell outside its offices.",
+    voisins_autre_proprietaire: "Ask the neighbours and the neighbourhood chief.",
+    paiement_mode: "Paying into a notary's account protects the buyer.",
+    avance_avant_verification: "Deposit, \"file fees\"… before any check.",
+    commune: "Where the plot is.",
+    cours_eau_type: "Stream, river… even if dry part of the year.",
+    distance_cours_eau_m: "Measured by a surveyor. Under 10 m (stream) or 25 m (river), you cannot build.",
+    zone_inondee: "Ask the neighbours what happens in August.",
+    ligne_haute_tension: "Look above the plot and around it.",
+    reserve_equipement_public: "The town hall's planning map says so.",
+    emprise_route: "The town hall's planning map says so.",
+    surface_declaree_m2: "The area the seller announces.",
+    surface_titre_m2: "The figure written on the title. A big gap calls for a boundary survey.",
+  },
+};
+
+// Les faits qui comptent le plus : laissés vides, ils restent un point à demander avant de payer.
+export const CHAMPS_CLES = ["type_document", "date_document", "signataire", "original_vu", "vendeur_est_titulaire", "paiement_mode", "commune", "cours_eau_type", "distance_cours_eau_m", "surface_declaree_m2", "surface_titre_m2"];

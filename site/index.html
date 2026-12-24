@@ -3,109 +3,204 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FAF7F0">
+  <meta name="color-scheme" content="light">
   <title>Parcelle Sûre — vérifiez un papier de terrain avant de payer (Mali) · DÉMO</title>
   <meta name="description" content="Avant de payer un terrain à Bamako ou Kati : le code vérifie le papier avec le droit malien et 14 arnaques connues. Projet de concours, DÉMO, pas un avis juridique.">
+  <link rel="icon" href="data:,">
   <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/fraunces-600-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="js/app.js"></script>
   <script type="module" src="site.js"></script>
 </head>
 <body>
-  <div class="bandeau-demo" role="note" id="t-demo">DÉMO — projet de concours. Les sites Domaines, Notaire, Géomètre et Intermédiaire sont des simulations avec des données inventées. Ce n'est pas un avis juridique.</div>
+  <div class="bandeau-demo" role="note"><span class="pastille-demo" id="t-demo-pastille">DÉMO</span> <span id="t-demo">Projet de concours : partenaires simulés, données inventées. Pas un avis juridique.</span></div>
   <header class="entete">
-    <div class="langues" role="group" aria-label="Langue / Language">
-      <button type="button" id="bouton-fr" aria-pressed="true">FR</button>
-      <button type="button" id="bouton-en" aria-pressed="false">EN</button>
+    <div class="entete-haut">
+      <p class="marque"><svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="#0F5C46"/><path d="M9 22V10h14v12z" fill="none" stroke="#FAF7F0" stroke-width="1.6" stroke-dasharray="2.4 1.8"/><path d="M12.5 16.2l2.6 2.6 5-5.2" fill="none" stroke="#F5C26B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> <span id="t-titre">Parcelle Sûre</span></p>
+      <div class="langues" role="group" aria-label="Langue / Language">
+        <button type="button" id="bouton-fr" aria-pressed="true">FR</button>
+        <button type="button" id="bouton-en" aria-pressed="false">EN</button>
+      </div>
     </div>
-    <h1 id="t-titre">Parcelle Sûre</h1>
-    <p id="t-accroche">Avant de payer un terrain à Bamako ou à Kati, décrivez le papier qu'on vous propose. Le code le vérifie avec le droit malien et 14 arnaques connues, en 40 secondes.</p>
+    <h1 id="t-accroche">Avant de payer un terrain à Bamako ou à Kati, faites vérifier le papier.</h1>
+    <p id="t-accroche-2" class="sous-titre">Le code le compare au droit malien et à 14 arnaques connues, en 40 secondes, sans IA.</p>
+    <ul class="garanties">
+      <li><span class="g-ico" aria-hidden="true">✓</span><span id="t-garantie-1">Tout marche sans IA</span></li>
+      <li><span class="g-ico" aria-hidden="true">✓</span><span id="t-garantie-2">Le numéro du titre reste sur ce téléphone</span></li>
+      <li><span class="g-ico" aria-hidden="true">✓</span><span id="t-garantie-3">Rien ne part sans votre accord</span></li>
+    </ul>
   </header>
+
+  <nav class="etapes" id="barre-etapes" aria-label="Étapes">
+    <ol>
+      <li><a href="#etape-1" data-etape="1"><span class="num">1</span><span id="t-nav-1">Papier</span></a></li>
+      <li><a href="#resultat" data-etape="2"><span class="num">2</span><span id="t-nav-2">Résultat</span></a></li>
+      <li><a href="#etape-3" data-etape="3"><span class="num">3</span><span id="t-nav-3">Partenaires</span></a></li>
+      <li><a href="#etape-4" data-etape="4"><span class="num">4</span><span id="t-nav-4">Avant de payer</span></a></li>
+    </ol>
+  </nav>
+
   <main>
-    <section class="carte" aria-labelledby="t-form">
-      <h2 id="t-form">1. Décrivez le papier</h2>
+    <!-- ÉTAPE 1 : LE PAPIER -->
+    <section class="carte etape" id="etape-1" aria-labelledby="t-form">
+      <p class="sur-titre" id="t-etape-1">Étape 1 sur 4</p>
+      <h2 id="t-form">Décrivez le papier</h2>
       <p class="aide" id="t-form-aide">Répondez seulement à ce que vous savez. « Je ne sais pas » est une bonne réponse : le code ne devine jamais.</p>
       <div class="exemples">
-        <span id="t-exemples">Exemples :</span>
+        <span id="t-exemples">Essayer un exemple :</span>
         <button type="button" id="ex-moussa">Moussa : permis d'occuper 2022</button>
         <button type="button" id="ex-tf">Titre foncier vérifié</button>
         <button type="button" id="ex-marigot">Bord de marigot</button>
       </div>
+      <p id="note-exemple" class="note-exemple" role="status" hidden></p>
       <form id="form-papier" novalidate>
-        <fieldset><legend id="t-papier">Le papier</legend><div class="grille" id="g-papier"></div></fieldset>
-        <fieldset><legend id="t-vendeur">Le vendeur</legend><div class="grille" id="g-vendeur"></div></fieldset>
-        <fieldset><legend id="t-argent">L'argent</legend><div class="grille" id="g-argent"></div></fieldset>
-        <fieldset><legend id="t-terrain">Le terrain</legend><div class="grille" id="g-terrain"></div></fieldset>
+        <details class="groupe" id="d-papier" open><summary><span id="t-papier">Le papier</span><span class="compte" id="n-g-papier"></span></summary><div class="grille" id="g-papier"></div></details>
+        <details class="groupe" id="d-vendeur"><summary><span id="t-vendeur">Le vendeur</span><span class="compte" id="n-g-vendeur"></span></summary><div class="grille" id="g-vendeur"></div></details>
+        <details class="groupe" id="d-argent"><summary><span id="t-argent">L'argent</span><span class="compte" id="n-g-argent"></span></summary><div class="grille" id="g-argent"></div></details>
+        <details class="groupe" id="d-terrain"><summary><span id="t-terrain">Le terrain</span><span class="compte" id="n-g-terrain"></span></summary><div class="grille" id="g-terrain"></div></details>
         <fieldset class="prive">
           <legend id="t-prive">Numéro du titre (privé)</legend>
-          <label for="titre-prive" class="aide" id="t-prive-aide">Facultatif. Il reste sur ce téléphone : jamais dans le chat, jamais envoyé à l'IA. Seule une empreinte peut partir vers les Domaines (démo), avec votre accord. Essayez DEMO-1002.</label>
-          <input id="titre-prive" name="titre_prive" autocomplete="off" maxlength="40" placeholder="DEMO-1002">
+          <div class="champ">
+            <label for="titre-prive" id="t-prive-lab" class="sr">Numéro du titre foncier</label>
+            <input id="titre-prive" name="titre_prive" autocomplete="off" maxlength="40" placeholder="Non indiqué par le vendeur">
+            <p class="aide-champ" id="t-prive-aide">Facultatif. Il reste sur ce téléphone : jamais dans le chat, jamais envoyé à l'IA. Seule une empreinte peut partir vers les Domaines (démo), avec votre accord. Essai : DEMO-1002.</p>
+          </div>
         </fieldset>
-        <button type="submit" id="bouton-verifier">Vérifier le papier (sans IA)</button>
+        <p id="note-modifie" class="note-modifie" role="status" hidden></p>
+        <div class="barre-verifier">
+          <button type="submit" id="bouton-verifier" class="principal large">Vérifier le papier (sans IA)</button>
+          <p class="barre-note" id="t-barre-note">Gratuit · moins d'une seconde · rien n'est envoyé</p>
+        </div>
       </form>
     </section>
 
-    <section class="carte" id="resultat" aria-labelledby="t-resultat" aria-live="polite">
-      <h2 id="t-resultat">2. Le résultat du code</h2>
-      <p id="t-resultat-vide">Remplissez le formulaire et appuyez sur « Vérifier ».</p>
-      <div id="zone-resultat" hidden>
-        <p id="feu" class="feu"></p>
-        <p id="decide-par" class="decide"></p>
+    <!-- ÉTAPE 2 : LE RÉSULTAT -->
+    <section class="carte etape" id="resultat" aria-labelledby="t-resultat">
+      <p class="sur-titre" id="t-etape-2">Étape 2 sur 4</p>
+      <h2 id="t-resultat">Le résultat du code</h2>
+      <div id="resultat-vide" class="etat-vide">
+        <span class="feu-eteint" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div>
+          <p class="vide-titre" id="t-resultat-vide-titre">Pas encore vérifié</p>
+          <p id="t-resultat-vide">Remplissez l'étape 1, puis appuyez sur « Vérifier le papier ».</p>
+        </div>
+      </div>
+      <div id="zone-resultat" aria-live="polite" hidden>
+        <div class="feu-bloc" id="feu-bloc">
+          <span class="pastilles" aria-hidden="true"><i class="p-rouge"></i><i class="p-orange"></i><i class="p-vert"></i></span>
+          <div class="feu-texte">
+            <p id="feu" class="feu" tabindex="-1"></p>
+            <p id="decide-par" class="decide"></p>
+            <p id="verifie-a" class="verifie-a"></p>
+          </div>
+        </div>
         <p id="audit" class="audit"></p>
+        <details class="timeline" id="d-timeline">
+          <summary><svg class="tl-ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 7.5V11l2.4 1.6M8 2.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="tl-resume">Le code a travaillé</span></summary>
+          <ol id="timeline" class="tl"></ol>
+          <p class="aide" id="t-timeline-aide">Durées mesurées sur ce téléphone. Le verdict ne dépend d'aucune IA.</p>
+        </details>
+        <p id="resume-constats" class="resume"></p>
         <ul id="constats" class="constats"></ul>
-        <h3 id="t-a-faire">À faire avant de payer</h3>
-        <ol id="a-faire"></ol>
+        <p class="lien-suite"><a href="#etape-3" id="t-voir-partenaires">Demander aux partenaires →</a> <a href="#etape-4" id="t-voir-a-faire">Voir ce qu'il faut faire avant de payer →</a></p>
+
+        <details class="sous" id="d-tribunal">
+          <summary><span id="t-tribunal">Le tribunal : deux avis, vous décidez</span></summary>
+          <p class="aide" id="t-tribunal-aide">L'avocat du vendeur défend la vente, l'enquêteur l'attaque. L'avis contraire n'est jamais caché. Le verdict reste celui du code ; la décision finale revient à vous, avec un notaire.</p>
+          <p id="dissidence" class="dissidence" hidden></p>
+          <div class="tribunal">
+            <div id="col-avocat">
+              <h3 id="t-avocat">Avocat du vendeur</h3>
+              <ul id="pour-code"></ul>
+              <p id="avis-avocat" class="avis-ia"></p>
+            </div>
+            <div id="col-enqueteur">
+              <h3 id="t-enqueteur">Enquêteur</h3>
+              <ul id="contre-code"></ul>
+              <p id="avis-enqueteur" class="avis-ia"></p>
+            </div>
+          </div>
+          <p class="decision" id="t-decision">La décision vous appartient, avec un notaire réel. Ni le code ni l'IA ne signent à votre place.</p>
+        </details>
       </div>
     </section>
 
-    <section class="carte" aria-labelledby="t-tribunal">
-      <h2 id="t-tribunal">3. Le tribunal : deux avis, vous décidez</h2>
-      <p class="aide" id="t-tribunal-aide">L'avocat du vendeur défend la vente, l'enquêteur l'attaque. L'avis contraire n'est jamais caché. Le verdict reste celui du code ; la décision finale revient à vous, avec un notaire.</p>
-      <p id="dissidence" class="dissidence" hidden></p>
-      <div class="tribunal">
-        <div id="col-avocat">
-          <h3 id="t-avocat">Avocat du vendeur</h3>
-          <ul id="pour-code"></ul>
-          <p id="avis-avocat" class="avis-ia"></p>
-        </div>
-        <div id="col-enqueteur">
-          <h3 id="t-enqueteur">Enquêteur</h3>
-          <ul id="contre-code"></ul>
-          <p id="avis-enqueteur" class="avis-ia"></p>
-        </div>
-      </div>
-      <p class="decision" id="t-decision">La décision vous appartient, avec un notaire réel. Ni le code ni l'IA ne signent à votre place.</p>
-    </section>
-
-    <section class="carte" aria-labelledby="t-partenaires">
-      <h2 id="t-partenaires">4. Demander aux partenaires (DÉMO), avec votre accord</h2>
+    <!-- ÉTAPE 3 : LES PARTENAIRES -->
+    <section class="carte etape" id="etape-3" aria-labelledby="t-partenaires">
+      <p class="sur-titre" id="t-etape-3">Étape 3 sur 4</p>
+      <h2 id="t-partenaires">Demander aux partenaires (DÉMO)</h2>
       <p class="aide" id="t-partenaires-aide">Avant chaque contact, une carte vous montre le site, ce qu'on lui demande et ce qui part. Rien ne part sans « Autoriser ».</p>
       <div id="liste-partenaires" class="partenaires"></div>
-      <h3 id="t-journal">Journal des accords</h3>
-      <p id="t-journal-vide" class="aide">Aucun contact pour l'instant.</p>
-      <ol id="journal" class="journal"></ol>
+      <details class="sous" id="d-journal">
+        <summary><span id="t-journal">Journal des accords</span><span class="compte" id="n-journal"></span></summary>
+        <p id="t-journal-vide" class="aide">Aucun contact pour l'instant.</p>
+        <ol id="journal" class="journal"></ol>
+      </details>
     </section>
 
-    <section class="carte" id="requisition" aria-labelledby="t-requisition">
-      <h2 id="t-requisition">5. Modèle de réquisition aux Domaines</h2>
-      <p class="aide" id="t-requisition-aide">À recopier ou imprimer. Le numéro du titre est laissé en blanc : écrivez-le à la main.</p>
-      <pre id="texte-requisition" class="requisition"></pre>
-      <button type="button" id="bouton-imprimer">Imprimer</button>
-    </section>
+    <!-- ÉTAPE 4 : AVANT DE PAYER -->
+    <section class="carte etape" id="etape-4" aria-labelledby="t-avant-payer">
+      <p class="sur-titre" id="t-etape-4">Étape 4 sur 4</p>
+      <h2 id="t-avant-payer">Avant de payer</h2>
+      <p id="t-avant-vide" class="aide">Vérifiez d'abord le papier (étape 1) : la liste apparaîtra ici.</p>
+      <div id="zone-avant" hidden>
+        <div class="progression" id="progression">
+          <div class="prog-tete"><h3 id="t-a-faire">À faire avant de payer</h3><span id="prog-compte" class="prog-compte">0/0</span></div>
+          <div class="prog-barre" role="progressbar" id="prog-barre" aria-labelledby="t-a-faire" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="prog-rempli"></span></div>
+          <p id="pret-notaire" class="pret" role="status" hidden></p>
+        </div>
+        <ol id="a-faire" class="a-faire"></ol>
+        <div id="bloc-a-demander" class="a-demander" hidden>
+          <h3 id="t-a-demander">Non indiqué par le vendeur : à demander</h3>
+          <p class="aide" id="t-a-demander-aide">Une information inconnue n'est pas une erreur, mais c'est un point à éclaircir avant de payer.</p>
+          <ul id="a-demander"></ul>
+        </div>
+      </div>
 
-    <section class="carte" aria-labelledby="t-sceller">
-      <h2 id="t-sceller">6. Sceller le dossier et le reçu de consentement</h2>
-      <p class="aide" id="t-sceller-aide">Le dossier scellé ne peut plus être modifié : verdict, constats, partenaires contactés et accords, avec une empreinte SHA-256 chaînée. Il ne contient ni numéro de titre ni nom.</p>
-      <button type="button" id="bouton-sceller" class="principal" disabled>Sceller le dossier…</button>
-      <button type="button" id="bouton-nouveau">Nouveau dossier</button>
-      <p id="etat-sceau" role="status"></p>
-      <div id="recu" class="recu" hidden>
-        <p id="recu-hash"></p>
-        <button type="button" id="bouton-telecharger">Télécharger le reçu (JSON)</button>
+      <details class="sous" id="requisition">
+        <summary><span id="t-requisition">Modèle de réquisition aux Domaines</span></summary>
+        <p class="aide" id="t-requisition-aide">À recopier ou imprimer. Le numéro du titre est laissé en blanc : écrivez-le à la main.</p>
+        <pre id="texte-requisition" class="requisition"></pre>
+        <button type="button" id="bouton-imprimer" class="secondaire">Imprimer</button>
+      </details>
+
+      <div class="sceau" id="bloc-sceau">
+        <h3 id="t-sceller">Sceller le dossier et le reçu de consentement</h3>
+        <p class="aide" id="t-sceller-aide">Le dossier scellé ne peut plus être modifié : verdict, constats, partenaires contactés et accords, avec une empreinte SHA-256 chaînée. Il ne contient ni numéro de titre ni nom.</p>
+        <div class="boutons">
+          <button type="button" id="bouton-sceller" class="principal" disabled>Sceller le dossier…</button>
+          <button type="button" id="bouton-nouveau" class="secondaire">Nouveau dossier</button>
+        </div>
+        <p id="etat-sceau" role="status"></p>
+        <div id="recu" class="recu" hidden>
+          <svg class="cachet" viewBox="0 0 96 96" width="88" height="88" aria-hidden="true">
+            <path d="M48.0 3.0 L52.6 7.3 L58.0 4.1 L61.5 9.3 L67.5 7.5 L69.8 13.3 L76.1 12.8 L77.0 19.0 L83.2 19.9 L82.7 26.2 L88.5 28.5 L86.7 34.5 L91.9 38.0 L88.7 43.4 L93.0 48.0 L88.7 52.6 L91.9 58.0 L86.7 61.5 L88.5 67.5 L82.7 69.8 L83.2 76.1 L77.0 77.0 L76.1 83.2 L69.8 82.7 L67.5 88.5 L61.5 86.7 L58.0 91.9 L52.6 88.7 L48.0 93.0 L43.4 88.7 L38.0 91.9 L34.5 86.7 L28.5 88.5 L26.2 82.7 L19.9 83.2 L19.0 77.0 L12.8 76.1 L13.3 69.8 L7.5 67.5 L9.3 61.5 L4.1 58.0 L7.3 52.6 L3.0 48.0 L7.3 43.4 L4.1 38.0 L9.3 34.5 L7.5 28.5 L13.3 26.2 L12.8 19.9 L19.0 19.0 L19.9 12.8 L26.2 13.3 L28.5 7.5 L34.5 9.3 L38.0 4.1 L43.4 7.3Z" fill="#0F5C46"/>
+            <circle cx="48" cy="48" r="35" fill="none" stroke="#F5C26B" stroke-width="1.5" stroke-dasharray="2 3"/>
+            <circle cx="48" cy="48" r="29" fill="#0B4A38"/>
+            <path d="M36 49l8 8 16-17" fill="none" stroke="#F5C26B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="recu-corps">
+            <p class="recu-titre" id="recu-titre">Reçu scellé</p>
+            <p class="recu-heure" id="recu-heure"></p>
+            <p class="recu-hash-lab" id="t-recu-hash-lab">Empreinte SHA-256</p>
+            <p id="recu-hash" class="hash"></p>
+            <div class="boutons">
+              <button type="button" id="bouton-copier" class="secondaire">Copier l'empreinte</button>
+              <button type="button" id="bouton-imprimer-recu" class="secondaire">Imprimer</button>
+              <button type="button" id="bouton-telecharger" class="secondaire">Télécharger (JSON)</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
+    <!-- CONSEILLER IA (FACULTATIF) -->
     <section id="assistant" class="assistant carte" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">7. Demander au conseiller foncier (IA, facultatif)</h2>
+      <p class="sur-titre" id="t-etape-ia">Facultatif</p>
+      <h2 id="assistant-heading">Demander au conseiller foncier (IA)</h2>
       <p id="assistant-phrase">Décrivez votre situation en mots simples. Le conseiller appelle le code, organise le débat et, avec votre accord, les sites partenaires de démo. Il faut une clé IA (Otari ou autre) ; tout le reste de la page marche sans.</p>
       <p class="assistant-note" id="assistant-note">Vos messages et les données que l'assistant lit sur cette page vont au fournisseur d'IA que vous choisissez dans les réglages. Le numéro du titre n'y va jamais. Vous confirmez tout ce qui ne peut pas être annulé.</p>
       <p id="assistant-status" role="status">Connexion du conseiller… Si ce message reste, le conseiller n'a pas pu se charger. Le reste de la page marche quand même.</p>
