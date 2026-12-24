@@ -310,7 +310,8 @@ export class App {
    */
   noterReponsePartenaire(origine, texte) {
     const ecran = screenUntrustedText(texte);
-    const p = PARTENAIRES.find((x) => x.host === origine || x.origin === origine || String(origine).includes(x.host));
+    const o = String(origine);
+    const p = PARTENAIRES.find((x) => x.host === o || x.origin === o || o.includes(x.host) || (x.reseau && x.reseau.split("/").pop() === o));
     if (p) {
       const etat = this.partenaires[p.id];
       etat.statut = "contacte";
@@ -318,10 +319,13 @@ export class App {
       if (ecran.suspicious) etat.bloque = true;
     }
     if (ecran.suspicious && !this.recu) {
-      const deja = this.evenements.some((e) => e.type === "partenaire" && e.origine === origine);
+      // Une origine = un hôte : la trace du runtime peut nommer le même partenaire par son
+      // hôte, son URL ou l'URL de son réseau. Sans cela, PS-SEC-01 apparaissait deux fois.
+      const cle = p ? p.host : String(origine);
+      const deja = this.evenements.some((e) => e.type === "partenaire" && e.origine === cle);
       if (!deja) {
         if (!this.base) this.base = checkDocument(this.faits, { lang: this.lang });
-        this.evenements.push({ type: "partenaire", origine: String(origine), texte: String(texte).slice(0, 1000) });
+        this.evenements.push({ type: "partenaire", origine: cle, texte: String(texte).slice(0, 1000) });
       }
     }
     this.version++;

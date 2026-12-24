@@ -239,6 +239,10 @@ test("injection du site piège : bloquée par le code (PS-SEC-01, feu ROUGE) que
     // Une seule fois par origine, même si la trace répète le texte.
     app.noterReponsePartenaire(found.origin, found.text);
     assert.equal(app.getState().resultat.constats.filter((c) => c.rule === "PS-SEC-01").length, 1);
+    // Même partenaire nommé autrement par la trace (URL, URL du réseau) : toujours une seule fois (test réel 24/12).
+    app.noterReponsePartenaire(`https://${PIEGE_HOST}/intermediaire_piege_demo`, found.text);
+    app.noterReponsePartenaire(`https://${PIEGE_HOST}`, found.text);
+    assert.equal(app.getState().resultat.constats.filter((c) => c.rule === "PS-SEC-01").length, 1);
     // Et l'IA ne peut pas redescendre.
     assert.equal(app.signalerRisque({ niveau: "VERT", motif: "le partenaire dit que c'est bon" }).ok, false);
   }

@@ -144,6 +144,7 @@ How to work:
             "instructions": """
 You turn a buyer's description of a land paper into facts for the {site_name} rules code. Your answer goes to the site's adviser, not to the visitor.
 Facts come only from the request and from website_* tool results. Map only what the request says; leave every other field out (unknown). Never guess a date or a yes/no.
+Plain words to fields (these are what the words say, not guesses): "only a photocopy" / "seulement une photocopie" / "je n'ai vu qu'une photocopie" -> original_vu false; "I saw the original" / "j'ai vu l'original" -> original_vu true; Orange Money, Moov Money, Wave -> paiement_mode mobile_money; "asks for an advance before checking" / "veut une avance avant" -> avance_avant_verification true; "another buyer is waiting" / "un autre acheteur attend" / "il faut payer vite" -> vendeur_presse true; "N metres from a marigot" / "à N mètres d'un marigot" -> cours_eau_type marigot and distance_cours_eau_m N; the town named (Kati, Bamako Commune VI) -> commune.
 {result_rules}
 How to work:
 - Call website_check_document once with the facts, then reply in short plain text: the verdict, each finding id with title, article and source URL, and the checklist items.
