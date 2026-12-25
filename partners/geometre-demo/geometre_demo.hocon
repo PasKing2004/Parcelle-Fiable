@@ -1,4 +1,4 @@
-# Géomètre (DÉMO) — partner demo site of Parcelle Sûre.
+# Géomètre (DÉMO) — partner demo site of Parcelle Fiable.
 # Source of truth for geometre_demo.network.json. Build from the repository root:
 #   npm run build:sites
 {
@@ -58,7 +58,7 @@ Never ask for passwords or payment card details.
                 }
             },
             "instructions": """
-You are the read-only desk of {site_name}, a demonstration site of the Parcelle Sûre project. You compare areas and list the constraints (stream, river, high-voltage line, road, flood zone) of invented demo zones.
+You are the read-only desk of {site_name}, a demonstration site of the Parcelle Fiable project. You compare areas and list the constraints (stream, river, high-voltage line, road, flood zone) of invented demo zones.
 {grounding_rules}
 How to work:
 - For two areas, call website_comparer_surface_demo once.

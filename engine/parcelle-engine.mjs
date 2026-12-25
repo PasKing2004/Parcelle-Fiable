@@ -1,4 +1,4 @@
-// Parcelle Sûre — deterministic rules engine.
+// Parcelle Fiable — deterministic rules engine.
 // Plain ES module, no dependencies: runs in the browser and in Node (>= 18).
 //
 // "The code decides, the AI explains": the verdict comes only from the rules in

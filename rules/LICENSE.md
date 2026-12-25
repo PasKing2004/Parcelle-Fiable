@@ -7,7 +7,7 @@ Les fichiers `droit-foncier-mali.rules.json` et `rules.data.mjs` (copie génér�
 https://creativecommons.org/licenses/by/4.0/
 
 Vous pouvez les copier, les adapter et les réutiliser, y compris commercialement, à condition de
-créditer : « Parcelle Sûre — Droit foncier Mali en règles, Pascal N'teundjeu
+créditer : « Parcelle Fiable — Droit foncier Mali en règles, Pascal N'teundjeu
 (https://github.com/PasKing2004/Parcelle-Fiable) » et d'indiquer vos modifications.
 
 Les citations de textes officiels (ordonnance n°2020-014, communiqués) restent la propriété de
@@ -24,5 +24,5 @@ services des Domaines et du Cadastre.
 
 ---
 
-**English.** Rules data: CC BY 4.0 (credit "Parcelle Sûre — Droit foncier Mali en règles").
+**English.** Rules data: CC BY 4.0 (credit "Parcelle Fiable — Droit foncier Mali en règles").
 Code: MIT. Quotes from official texts belong to their authors. Not legal advice.

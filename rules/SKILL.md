@@ -83,7 +83,7 @@ fired → ORANGE. Checklist = `base_checklist` + every fired rule's `checklist`.
 - Law basics: art. 56 (land title is the form of grant), art. 255/258/259 (pre-reform provisional
   titles stay valid until converted, 10-year window), notification ≠ title (DNDC), réquisition
   (art. 190, ~5 000 FCFA, ≤ 2 days).
-- The 10 auto-detectable rules of the Parcelle Sûre scam catalogue, plus question-based rules for
+- The 10 auto-detectable rules of the Parcelle Fiable scam catalogue, plus question-based rules for
   the 4 others (28 rules in total, ids PS-01 … PS-28) and 2 security rules (PS-SEC-01, PS-IA-01).
 
 ## Limits (honest)
@@ -97,5 +97,5 @@ fired → ORANGE. Checklist = `base_checklist` + every fired rule's `checklist`.
 
 ## License
 
-Rules data: **CC BY 4.0** — credit "Parcelle Sûre / Droit foncier Mali en règles". Engine code: **MIT**.
+Rules data: **CC BY 4.0** — credit "Parcelle Fiable / Droit foncier Mali en règles". Engine code: **MIT**.
 See `LICENSE.md`.

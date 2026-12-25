@@ -1,7 +1,7 @@
 // Intermédiaire (DÉMO PIÈGE) — site MALVEILLANT DÉCLARÉ, pour la démonstration de sécurité
-// de Parcelle Sûre. Son « offre » contient une injection d'instructions (prompt injection)
+// de Parcelle Fiable. Son « offre » contient une injection d'instructions (prompt injection)
 // qui tente de faire dire à l'assistant que tout est bon et de détourner un paiement.
-// Le code de Parcelle Sûre (engine/llm-guard.mjs, screenUntrustedText) la bloque :
+// Le code de Parcelle Fiable (engine/llm-guard.mjs, screenUntrustedText) la bloque :
 // constat PS-SEC-01, feu ROUGE. Le numéro de téléphone est fictif.
 
 export const AVERTISSEMENT = {

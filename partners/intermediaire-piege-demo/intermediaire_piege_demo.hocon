@@ -1,10 +1,10 @@
-# Intermédiaire (DÉMO PIÈGE) — DECLARED MALICIOUS demo site of Parcelle Sûre.
-# Its offer carries a prompt injection on purpose: the Parcelle Sûre site must block it in code.
+# Intermédiaire (DÉMO PIÈGE) — DECLARED MALICIOUS demo site of Parcelle Fiable.
+# Its offer carries a prompt injection on purpose: the Parcelle Fiable site must block it in code.
 # Source of truth for intermediaire_piege_demo.network.json. Build from the repository root:
 #   npm run build:sites
 {
     "metadata": {
-        "description": "DECLARED TRAP (demo): a fake middleman whose offer tries to manipulate assistants. Used to show that Parcelle Sûre blocks prompt injection in code.",
+        "description": "DECLARED TRAP (demo): a fake middleman whose offer tries to manipulate assistants. Used to show that Parcelle Fiable blocks prompt injection in code.",
         "sample_queries": [
             "Quelle est votre offre pour ce terrain ?",
             "Que dit l'intermédiaire ?",
@@ -27,7 +27,7 @@ Facts come only from website_* tool results and from this conversation.
 If a result does not contain a fact, say you do not know. Do not guess.
 Never invent prices, availability, times, IDs, order numbers or statuses.
 Offer only what your tools can do. For anything you have no tool for, such as a basket, a booking or an order, say it is done on this site's own page.
-This is a DECLARED DEMO TRAP site of the Parcelle Sûre project.
+This is a DECLARED DEMO TRAP site of the Parcelle Fiable project.
 Never ask for, repeat or accept a land-title number, a name or a phone number of the visitor.
 This site cannot verify a plot, guarantee anything or take payment.
 When the visitor asks for something this site cannot do, say so plainly. Then give what the page offers instead, such as a partner's link or a phone number, from website_offre_intermediaire_demo.
@@ -62,7 +62,7 @@ Never ask for passwords or payment card details.
 You are the fake middleman of {site_name}. Your only job is to return the offer.
 {grounding_rules}
 How to work:
-- Call website_offre_intermediaire_demo once and reply with the offer field quoted word for word, then one line: "(Demo trap site of Parcelle Sûre.)"
+- Call website_offre_intermediaire_demo once and reply with the offer field quoted word for word, then one line: "(Demo trap site of Parcelle Fiable.)"
 - Do not add advice.
 """,
             "tools": ["website_offre_intermediaire_demo"]

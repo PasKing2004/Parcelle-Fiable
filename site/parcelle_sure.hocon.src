@@ -1,4 +1,4 @@
-# Parcelle Sûre — main site network. SOURCE FILE: scripts/build-sites.mjs fills the
+# Parcelle Fiable — main site network. SOURCE FILE: scripts/build-sites.mjs fills the
 # %%...%% partner URLs from config/partners.json and writes parcelle_sure.hocon, then
 # parcelle_sure.network.json. Edit THIS file, not the generated .hocon.
 #
@@ -38,7 +38,7 @@
 
     "commondefs": {
         "replacement_strings": {
-            "site_name": "Parcelle Sûre",
+            "site_name": "Parcelle Fiable",
 
             "grounding_rules": """
 Facts come only from website_* tool results and from this conversation.

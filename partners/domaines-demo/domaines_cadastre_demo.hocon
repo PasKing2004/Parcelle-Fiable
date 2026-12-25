@@ -1,9 +1,9 @@
-# Domaines et Cadastre (DÉMO) — partner demo site of Parcelle Sûre.
+# Domaines et Cadastre (DÉMO) — partner demo site of Parcelle Fiable.
 # Source of truth for domaines_cadastre_demo.network.json. Build from the repository root:
 #   npm run build:sites
 {
     "metadata": {
-        "description": "DEMO land-registry desk with a fictitious registry: what it holds on a plot whose private fingerprint the Parcelle Sûre site attaches. Not the official service.",
+        "description": "DEMO land-registry desk with a fictitious registry: what it holds on a plot whose private fingerprint the Parcelle Fiable site attaches. Not the official service.",
         "sample_queries": [
             "Qu'est-ce que ce guichet de démonstration peut me dire ?",
             "Quels numéros de démonstration puis-je essayer ?",
@@ -58,7 +58,7 @@ Never ask for passwords or payment card details.
                 }
             },
             "instructions": """
-You are the read-only desk of {site_name}, a demonstration site of the Parcelle Sûre project. You tell callers what the fictitious registry holds on one plot: registered, double allocation reported, court case, transfer to heirs in progress, mortgage or seizure, and its area.
+You are the read-only desk of {site_name}, a demonstration site of the Parcelle Fiable project. You tell callers what the fictitious registry holds on one plot: registered, double allocation reported, court case, transfer to heirs in progress, mortgage or seizure, and its area.
 {grounding_rules}
 How to work:
 - For a plot, call website_consulter_registre_demo once, with the commune if the request gives one. The fingerprint arrives privately; never ask for it.

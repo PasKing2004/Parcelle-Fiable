@@ -1,6 +1,6 @@
-// Mounts the Parcelle Sûre assistant inside the page. Loaded by index.html with
+// Mounts the Parcelle Fiable assistant inside the page. Loaded by index.html with
 //   <script type="module" src="site.js"></script>
-// Adapted from the agentify-website template (Apache-2.0). Parcelle Sûre additions:
+// Adapted from the agentify-website template (Apache-2.0). Parcelle Fiable additions:
 // - the page's own dialog before sceller_dossier (the only irreversible action);
 // - every consent card answer is written to the page's consent log;
 // - the code guard (js/partner-guard.js) reads the runtime trace: a partner reply that
@@ -10,6 +10,8 @@
 import { App } from "./js/app.js";
 import { partnerTextFromTrace } from "./js/partner-guard.js";
 import { redactTitreNumbers } from "./engine/llm-guard.js";
+import { MOTS } from "./js/i18n.js";
+import { LangueConseiller } from "./js/conseiller-langue.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -44,8 +46,17 @@ export class AssistantMount {
    * :return: The runtime engine, or null when boot failed.
    */
   static async start() {
-    const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
+    AssistantMount.showStatus("chargement");
+    // La langue de la page s'applique aussi à la ligne d'état et au panneau du conseiller.
+    App.page.onLangue((lang) => {
+      AssistantMount.showStatus(AssistantMount.status);
+      AssistantMount.language?.setLangue(lang);
+    });
+    // Si le runtime ne répond pas, un seul état final, sans message qui traîne.
+    const timer = setTimeout(() => {
+      if (AssistantMount.status === "chargement") AssistantMount.showStatus("echec");
+    }, 15000);
     try {
       // Load the runtime here, so a missing or broken runtime is reported too.
       const { boot } = await import("./runtime/index.js");
@@ -60,23 +71,69 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
-      status.textContent = needsKey
-        ? "Le conseiller IA a besoin de votre clé de fournisseur IA (réglages ci-dessous). Tout le reste de la page marche sans clé."
-        : "Conseiller connecté à cette page.";
+      clearTimeout(timer);
+      AssistantMount.showStatus(needsKey ? "cle" : "connecte");
       if (!needsKey) {
         AssistantMount.greet();
       }
+      AssistantMount.translatePanel(needsKey);
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
-      status.textContent = "Le conseiller IA n'a pas pu se charger. Le formulaire, le tribunal, les partenaires et le reçu marchent quand même.";
+      clearTimeout(timer);
+      AssistantMount.showStatus("echec");
       console.error("Assistant startup failed", error);
       return null;
     }
   }
 
   /**
-   * Parcelle Sûre's code guards around the runtime.
+   * Write the status line in the page's language: loading, needs a key, connected or
+   * failed. One state at a time, so no stale "loading" text stays on screen.
+   *
+   * :param state: "chargement", "cle", "connecte" or "echec".
+   */
+  static showStatus(state) {
+    AssistantMount.status = state;
+    const el = document.querySelector("#assistant-status");
+    if (el) {
+      el.textContent = MOTS[App.page.lang].statut_conseiller[state] || "";
+      el.dataset.etat = state;
+    }
+  }
+
+  /**
+   * Keep the runtime's panel in the page's language (js/conseiller-langue.js). The
+   * runtime itself is not changed.
+   *
+   * :param needsKey: True when the chat still needs the visitor's key.
+   */
+  static translatePanel(needsKey) {
+    const root = document.querySelector("#agent-app");
+    if (!root) {
+      return;
+    }
+    const first = root.querySelector("#ns-msgs .ns-msg.bot");
+    const description = first ? String(first.textContent).split("\n\n")[0] : "";
+    AssistantMount.language = new LangueConseiller(root, {
+      lang: App.page.lang,
+      besoinCle: needsKey,
+      description: description,
+      salutationFr: AssistantMount.GREETING,
+    });
+    AssistantMount.language.demarrer();
+    // The conversation scrolls: a keyboard user must be able to reach it (axe:
+    // scrollable-region-focusable). The runtime's element keeps its id.
+    const msgs = root.querySelector("#ns-msgs");
+    if (msgs && !msgs.hasAttribute("tabindex")) {
+      msgs.tabIndex = 0;
+      msgs.setAttribute("role", "region");
+      msgs.setAttribute("aria-label", App.page.lang === "en" ? "Conversation with the adviser" : "Conversation avec le conseiller");
+    }
+  }
+
+  /**
+   * Parcelle Fiable's code guards around the runtime.
    *
    * :param engine: The runtime's engine.
    * :param trace: The runtime's trace bus.

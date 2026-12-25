@@ -10,7 +10,7 @@ const RULESET = {
   "updated": "2026-12-23",
   "license": "CC-BY-4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "attribution": "Parcelle Sûre — Pascal N'teundjeu (PasKing2004), https://github.com/PasKing2004/Parcelle-Fiable",
+  "attribution": "Parcelle Fiable — Pascal N'teundjeu (PasKing2004), https://github.com/PasKing2004/Parcelle-Fiable",
   "disclaimer": {
     "fr": "Ces règles aident à repérer des signaux d'alerte avant l'achat d'un terrain. Ce n'est pas un avis juridique. La décision finale revient à un notaire et aux services des Domaines et du Cadastre.",
     "en": "These rules help spot warning signs before buying land. This is not legal advice. The final decision belongs to a notary and to the Domaines et Cadastre offices."
@@ -747,7 +747,7 @@ const RULESET = {
       "extra_sources": [
         "MARIGOTS_2025"
       ],
-      "threshold_note": "Seuils de 10 m (marigot) et 25 m (cours d'eau flottable) repris du catalogue Parcelle Sûre ; l'article réglementaire qui les fixe reste à citer précisément.",
+      "threshold_note": "Seuils de 10 m (marigot) et 25 m (cours d'eau flottable) repris du catalogue Parcelle Fiable ; l'article réglementaire qui les fixe reste à citer précisément.",
       "catalogue_patterns": [
         6
       ],
@@ -794,7 +794,7 @@ const RULESET = {
       "extra_sources": [
         "MARIGOTS_2025"
       ],
-      "threshold_note": "Seuil de 25 m repris du catalogue Parcelle Sûre ; texte réglementaire à citer précisément.",
+      "threshold_note": "Seuil de 25 m repris du catalogue Parcelle Fiable ; texte réglementaire à citer précisément.",
       "catalogue_patterns": [
         6
       ],
@@ -1360,7 +1360,7 @@ const RULESET = {
         "fr": "L'IA a relevé un risque que les règles n'ont pas couvert. Elle peut monter le niveau, jamais le baisser.",
         "en": "The AI raised a risk the rules did not cover. It can raise the level, never lower it."
       },
-      "article": "Règle de conception Parcelle Sûre « le code décide, l'IA explique »",
+      "article": "Règle de conception Parcelle Fiable « le code décide, l'IA explique »",
       "source_url": "https://github.com/PasKing2004/Parcelle-Fiable/blob/main/docs/SPEC_TECHNIQUE.md"
     }
   ]

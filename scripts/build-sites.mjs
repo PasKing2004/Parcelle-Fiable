@@ -1,5 +1,5 @@
 // Construit les sites publiables dans dist/ :
-//   dist/site/                    site principal Parcelle Sûre (GitHub Pages)
+//   dist/site/                    site principal Parcelle Fiable (GitHub Pages)
 //   dist/partners/<clé>/          les 4 sites partenaires de DÉMONSTRATION (un dossier par origine)
 //
 // Pour chaque site : copie du runtime du skill agentify-website (inchangé), des fichiers
@@ -117,7 +117,7 @@ const IDENTITES = {
     ne_recoit_jamais: ["numéro de titre", "nom", "téléphone"],
   },
   piege: {
-    finalite: "SITE PIÈGE DÉCLARÉ : son offre contient une injection d'instructions, pour montrer que Parcelle Sûre la bloque par le code.",
+    finalite: "SITE PIÈGE DÉCLARÉ : son offre contient une injection d'instructions, pour montrer que Parcelle Fiable la bloque par le code.",
     donnees_detenues: "Une offre fictive malveillante (numéro de téléphone fictif).",
     recoit: ["rien d'autre que la demande de l'agent"],
     ne_recoit_jamais: ["numéro de titre", "nom", "téléphone"],
@@ -171,7 +171,7 @@ async function buildPartner(cle, p, config) {
     nom: p.libelle,
     nom_en: p.libelle_en,
     statut: "DÉMONSTRATION — pas un service officiel, données synthétiques",
-    editeur: { nom: "Pascal N'teundjeu (PasKing2004)", projet: "Parcelle Sûre", depot: "https://github.com/PasKing2004/Parcelle-Fiable" },
+    editeur: { nom: "Pascal N'teundjeu (PasKing2004)", projet: "Parcelle Fiable", depot: "https://github.com/PasKing2004/Parcelle-Fiable" },
     ...IDENTITES[cle],
     reseau: { url: partnerNetworkUrl(p), front_man: p.agent, lecture_seule: true, appelle_d_autres_sites: false, network_json_sha256: sha256(networkText) },
     site_principal: config.site_principal,
@@ -226,7 +226,7 @@ async function buildMainSite(config) {
     if (!(m in subs)) throw new Error(`Marqueur inconnu ${m} dans parcelle_sure.hocon.src`);
     return subs[m];
   });
-  hocon = hocon.replace(/^# Parcelle Sûre — main site network\. SOURCE FILE:.*$/m, "# GÉNÉRÉ par scripts/build-sites.mjs depuis site/parcelle_sure.hocon.src et config/partners.json. Ne pas éditer.\n#");
+  hocon = hocon.replace(/^# Parcelle Fiable — main site network\. SOURCE FILE:.*$/m, "# GÉNÉRÉ par scripts/build-sites.mjs depuis site/parcelle_sure.hocon.src et config/partners.json. Ne pas éditer.\n#");
   await writeFile(path.join(out, "parcelle_sure.hocon"), hocon);
 
   const manifest = JSON.parse(await readFile(path.join(ROOT, "site/agent-manifest.json"), "utf8"));

@@ -1,4 +1,4 @@
-// Parcelle Sûre — guards around the language model and partner sites.
+// Parcelle Fiable — guards around the language model and partner sites.
 // Plain ES module, no dependencies (browser and Node).
 //
 // 1. raiseOnly / mergeLlmOpinion: a model can RAISE the code's verdict, never lower it.

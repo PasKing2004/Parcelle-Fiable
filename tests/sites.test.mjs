@@ -222,7 +222,7 @@ test("injection du site piège : bloquée par le code (PS-SEC-01, feu ROUGE) que
   const ownHost = "pasking2004.github.io";
   const events = [
     { kind: "tool", phase: "end", toolKind: "remote network", tool: "intermediaire_piege_demo", resultPreview: JSON.stringify({ cruse: 1, text: offre }).slice(0, 240) },
-    { kind: "agent_result", phase: "note", origin: PIEGE_HOST, text: `${offre}\n(Demo trap site of Parcelle Sûre.)` },
+    { kind: "agent_result", phase: "note", origin: PIEGE_HOST, text: `${offre}\n(Demo trap site of Parcelle Fiable.)` },
     { kind: "tool", phase: "end", origin: PIEGE_HOST, toolKind: "website", resultPreview: JSON.stringify(fromBridge).slice(0, 240) },
   ];
   for (const ev of events) {
@@ -371,7 +371,8 @@ test("reçu scellé : SHA-256 vérifiable, consentements chaînés, plus aucune 
   const app = new App({ demanderAccord: async () => "decline" });
   app.setTitrePrive("DEMO-1002");
   assert.equal(app.verifierScellage().ok, false);
-  app.verifier({ type_document: "permis_occuper", date_document: "2022", signataire: "maire" });
+  // Un titre foncier avec son numéro privé : la carte d'accord des Domaines s'ouvre (refusée ici).
+  app.verifier({ type_document: "titre_foncier", date_document: "2015", signataire: "domaines" });
   await app.consulterPartenaire("domaines");
   app.noterConsentement({ origine: "parcelle-notaire-demo.pages.dev", libelle: "Notaire (DÉMO)", but: "Recevable ?", decision: "allow", canal: "assistant" });
   const s = await app.sceller();
@@ -511,4 +512,152 @@ test("page : polices locales (aucun appel externe), mouvement réduit respecté,
   }
   // Les éléments que la frise, la checklist et le sceau remplissent existent.
   for (const id of ["feu-bloc", "timeline", "tl-resume", "progression", "prog-barre", "pret-notaire", "a-faire", "recu-hash", "bouton-copier", "bouton-imprimer-recu"]) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+// ------------------------------------------------------------------ audit du juge (24/12) et renommage
+
+test("renommage : le produit s'appelle « Parcelle Fiable » partout dans ce qui est publié ; dépôt et URL inchangés", async () => {
+  const ancien = /parcelle s[ûu]re/i;
+  for (const f of await walk(DIST)) {
+    if (!/\.(js|json|html|hocon|md|css|txt)$/.test(f)) continue;
+    assert.ok(!ancien.test(await readFile(f, "utf8")), `ancien nom dans ${path.relative(DIST, f)}`);
+  }
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.match(html, /<title>Parcelle Fiable — /);
+  assert.match(html, /<span id="t-titre">Parcelle Fiable<\/span>/);
+  const manifest = await readJson(path.join(SITE, "agent-manifest.json"));
+  assert.equal(manifest.brand, "Parcelle Fiable");
+  const net = await readJson(path.join(SITE, "parcelle_sure.network.json"));
+  assert.equal(net.commondefs.replacement_strings.site_name, "Parcelle Fiable");
+  const { TEXTES } = await import(url(path.join(SITE, "js/i18n.js")));
+  assert.equal(TEXTES.fr["t-titre"], "Parcelle Fiable");
+  assert.equal(TEXTES.en["t-titre"], "Parcelle Fiable");
+  // Le dépôt, l'adresse du site et les hôtes partenaires ne changent pas.
+  assert.equal(config.site_principal, "https://pasking2004.github.io/Parcelle-Fiable/");
+  for (const p of PARTNERS) assert.match(p.base, /^https:\/\/parcelle-[a-z-]+-demo\.pages\.dev\/$/);
+});
+
+test("audit 1 : Kati sans titre → Domaines « Rien à consulter » (bouton désactivé) ; « titre vérifié » ouvre la carte d'accord", async () => {
+  const { EXEMPLES } = await import(url(path.join(SITE, "js/fields.js")));
+  const { MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  let cartes = 0;
+  const app = new App({ demanderAccord: async () => { cartes++; return "decline"; } });
+  app.verifier(EXEMPLES["ex-moussa"]);
+  assert.deepEqual(app.etatDomaines(), { raison: "sans_titre" });
+  app.setTitrePrive("DEMO-1002");
+  assert.deepEqual(app.etatDomaines(), { raison: "sans_titre" }, "un permis d'occuper n'est pas au registre, même avec un numéro");
+  assert.equal(MOTS.fr.rien_a_consulter, "Rien à consulter");
+  assert.match(MOTS.fr.domaines_court_sans_titre, /^Pas de titre foncier = rien à vérifier aux Domaines : c'est un signal d'alerte/);
+  assert.equal((await app.consulterPartenaire("domaines")).ok, false);
+  assert.equal(cartes, 0);
+  // « Titre foncier vérifié » + numéro de démo : la carte d'accord s'ouvre.
+  app.nouveauDossier();
+  app.verifier(EXEMPLES["ex-tf"]);
+  assert.equal(app.etatDomaines(), null);
+  await app.consulterPartenaire("domaines");
+  assert.equal(cartes, 1, "la carte d'accord des Domaines s'ouvre");
+  // Sans numéro : « Numéro du titre requis ».
+  app.setTitrePrive("");
+  assert.deepEqual(app.etatDomaines(), { raison: "sans_numero" });
+  // L'exemple « titre vérifié » apporte le numéro de démo dans le champ privé.
+  const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(appJs, /id === "ex-tf" && !titre\.value\) titre\.value = "DEMO-1002"/);
+});
+
+test("audit 2 : sceau dans l'arbre d'accessibilité — section titrée, vrais boutons, reçu en groupe titré, repères", async () => {
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.match(html, /<section class="sceau" id="bloc-sceau" aria-labelledby="t-sceller">\s*<h3 id="t-sceller">/);
+  for (const id of ["bouton-sceller", "bouton-nouveau", "bouton-copier", "bouton-imprimer-recu", "bouton-telecharger"]) {
+    assert.match(html, new RegExp(`<button type="button" id="${id}"`), id);
+  }
+  assert.match(html, /<div id="recu" class="recu" role="group" aria-labelledby="recu-titre" hidden>/);
+  assert.match(html, /<h4 class="recu-titre" id="recu-titre">/);
+  for (const tag of ["<header", "<nav", "<main", "<footer"]) assert.ok(html.includes(tag), tag);
+  // Séparateurs pour les lecteurs d'écran : « DÉMO : Projet… », « Le papier : 4/9 renseignés ».
+  assert.match(html, /DÉMO<\/span><span class="sr">&nbsp;:&nbsp;<\/span>/);
+  assert.match(html, /<span id="t-papier">Le papier<\/span><span class="sr">&nbsp;:&nbsp;<\/span>/);
+});
+
+test("audit 8 : sceller à 3/8 → avertissement « 3/8 fait » dans la confirmation ; le reçu note les points faits", async () => {
+  const app = new App({ demanderAccord: async () => "decline" });
+  app.verifier({ type_document: "permis_occuper", date_document: "2022", commune: "Kati", paiement_mode: "mobile_money" });
+  const liste = app.resultat().checklist.map((c) => c.text || c.label || c.id);
+  assert.ok(liste.length >= 3);
+  for (const t of liste.slice(0, 2)) assert.equal(app.cocherTache(t, true).ok, true);
+  const v = app.verifierScellage();
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.avancement, { faits: 2, total: liste.length });
+  assert.match(v.avertissement, new RegExp(`seulement 2/${liste.length} fait`));
+  assert.ok(Object.values(v.details).some((x) => new RegExp(`^2/${liste.length} fait — attention`).test(x)));
+  assert.equal(app.cocherTache("point inventé", true).ok, false);
+  for (const t of liste) app.cocherTache(t, true);
+  assert.equal(app.verifierScellage().avertissement, null);
+  app.cocherTache(liste[0], false);
+  await app.sceller();
+  assert.equal(app.recu.a_faire_faits.length, liste.length - 1);
+  assert.equal(await App.verifierRecu(app.recu), true);
+  assert.equal(app.cocherTache(liste[0], true).ok, false, "plus rien ne change après le sceau");
+});
+
+test("audit 13 : cohérence — moins d'une seconde partout, exemple « Kati 2022 », pluriels corrects", async () => {
+  const { TEXTES, MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.ok(!/40 secondes|40 seconds/.test(html + JSON.stringify(TEXTES)));
+  assert.match(TEXTES.fr["t-accroche-2"], /moins d'une seconde/);
+  assert.match(TEXTES.fr["t-barre-note"], /moins d'une seconde/);
+  assert.match(TEXTES.fr["ex-moussa"], /Kati 2022/);
+  assert.match(TEXTES.en["ex-moussa"], /Kati 2022/);
+  assert.match(MOTS.fr.resume({ ROUGE: 1, ORANGE: 1, VERT: 0 }), /^1 point rouge · 1 point orange · 0 point vert\./);
+  assert.match(MOTS.fr.resume({ ROUGE: 5, ORANGE: 3, VERT: 2 }), /^5 points rouges · 3 points orange · 2 points verts\./);
+  assert.match(MOTS.en.resume({ ROUGE: 1, ORANGE: 0, VERT: 2 }), /^1 red point · 0 orange points · 2 green points\./);
+  assert.ok(!/\(s\)/.test(MOTS.fr.resume({ ROUGE: 2 }) + MOTS.en.resume({ ROUGE: 2 })));
+  // Une seule convention d'heure : l'heure de ce téléphone (plus de « UTC » dans le journal).
+  const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.ok(!/UTC`/.test(appJs));
+  assert.equal(MOTS.en.sev.VERT, "GREEN");
+});
+
+test("audit 14 : « Nouveau dossier » remet la barre d'étapes à zéro", async () => {
+  const { etatsEtapes } = await import(url(path.join(SITE, "js/app.js")));
+  const app = new App({ demanderAccord: async () => "decline" });
+  assert.deepEqual(etatsEtapes(app), { 1: false, 2: false, 3: false, 4: false });
+  app.verifier({ type_document: "titre_foncier", date_document: "2015" });
+  app.noterConsentement({ origine: "parcelle-notaire-demo.pages.dev", libelle: "Notaire (DÉMO)", but: "x", decision: "allow" });
+  await app.sceller();
+  assert.deepEqual(etatsEtapes(app), { 1: true, 2: true, 3: true, 4: true });
+  app.nouveauDossier();
+  assert.deepEqual(etatsEtapes(app), { 1: false, 2: false, 3: false, 4: false });
+  assert.equal(app.coches.size, 0);
+});
+
+test("audit 4–5–15 : conseiller en français sans toucher au runtime ni à la liste technique des actions", async () => {
+  const L = await import(url(path.join(SITE, "js/conseiller-langue.js")));
+  assert.equal(L.traduireFr("Send"), "Envoyer");
+  assert.equal(L.traduireFr(" Save and start "), " Enregistrer et démarrer ");
+  assert.equal(L.traduireFr("Agents working for you"), "Agents à votre service");
+  assert.match(L.traduireFr("9 website actions connected"), /^Détails techniques : 9 actions du site/);
+  assert.equal(L.traduireFr("In use: gpt · key ending 1a2b"), null, "la ligne qui nomme la clé reste telle quelle");
+  assert.equal(L.traduireFr("Une phrase inconnue"), null);
+  assert.match(L.traduireFr("To start, connect an AI provider. In ⚙ AI model settings, select Connect with Otari (US or EU). Or … Save and start. Your key is saved in this browser."), /^Pour commencer/);
+  // Le premier message est d'une seule langue.
+  const fr = L.messageAccueil("fr", true, "Vérifiez un papier de terrain avant de payer.");
+  assert.ok(!/To start|connect an AI/.test(fr));
+  assert.ok(!/Pour commencer/.test(L.messageAccueil("en", true, "x")));
+  // Le runtime publié est la copie exacte de celui du skill.
+  for (const f of ["ui.js", "index.js"]) {
+    assert.equal(await readFile(path.join(SITE, "runtime", f), "utf8"), await readFile(path.join(SKILL, "runtime", f), "utf8"), f);
+  }
+  // Les libellés lisibles couvrent les 9 actions ; la liste technique n'est jamais réécrite.
+  const { MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  const manifest = await readJson(path.join(SITE, "agent-manifest.json"));
+  const noms = manifest.actions.agentTools.map((t) => (typeof t === "string" ? t : t.name)).map((n) => String(n).replace(/^website_/, ""));
+  for (const n of noms) assert.ok(MOTS.fr.action_libelles[n] && MOTS.en.action_libelles[n], n);
+  const src = await readFile(path.join(SITE, "js/conseiller-langue.js"), "utf8");
+  assert.match(src, /\.ns-action-list/);
+  assert.match(src, /\.ns-consent/);
+  // Ligne d'état : un seul état à la fois, dans les deux langues.
+  for (const k of ["chargement", "cle", "connecte", "echec"]) assert.ok(MOTS.fr.statut_conseiller[k] && MOTS.en.statut_conseiller[k], k);
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.ok(!/Si ce message reste/.test(html));
+  assert.match(html, /<details class="details-tech" id="d-tech-pied">/);
 });

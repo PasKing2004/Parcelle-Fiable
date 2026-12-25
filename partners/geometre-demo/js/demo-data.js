@@ -10,7 +10,7 @@ export const AVERTISSEMENT = {
 export const TOLERANCE_PCT = 5;
 
 export const ZONES = [
-  { commune: "Kati", quartier: "Zone démo Kati-Marigot", contraintes: [{ type: "marigot", distance_m: 6, note: "Couloir de marigot fictif : bande de 10 m non constructible dans cette démo (règle PS-14 de Parcelle Sûre)." }] },
+  { commune: "Kati", quartier: "Zone démo Kati-Marigot", contraintes: [{ type: "marigot", distance_m: 6, note: "Couloir de marigot fictif : bande de 10 m non constructible dans cette démo (règle PS-14 de Parcelle Fiable)." }] },
   { commune: "Kati", quartier: "Zone démo Kati-Ligne", contraintes: [{ type: "ligne_haute_tension", distance_m: 12, note: "Ligne haute tension fictive : couloir à laisser libre." }] },
   { commune: "Kati", quartier: "Zone démo Kati-Plateau", contraintes: [] },
   { commune: "Kalaban Coro", quartier: "Zone démo Kalaban-Bas", contraintes: [{ type: "zone_inondable", note: "Zone basse fictive inondée en saison des pluies : remblai, drainage et fondations adaptées." }] },

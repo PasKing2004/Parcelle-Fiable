@@ -1,4 +1,4 @@
-# Parcelle Sûre — Check Before You Buy Land in Mali
+# Parcelle Fiable — Check Before You Buy Land in Mali
 
 **FR —** Avant de payer un terrain à Bamako ou à Kati, décrivez le papier qu'on vous propose : le code le vérifie avec le droit malien et 14 arnaques connues, des agents débattent, consultent (avec votre accord) des sites partenaires de démonstration — Domaines, notaire, géomètre — et vous repartez avec la liste de ce qu'il faut vérifier avant de payer, et un reçu scellé.
 

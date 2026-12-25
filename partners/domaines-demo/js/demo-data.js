@@ -2,7 +2,7 @@
 // Ce n'est PAS le registre officiel. Aucun de ces dossiers n'existe. Seule une réquisition
 // officielle aux Domaines et au Cadastre fait foi (Ordonnance n°2020-014, art. 190).
 //
-// Le site principal Parcelle Sûre n'envoie jamais le numéro du titre : il envoie (ou compare
+// Le site principal Parcelle Fiable n'envoie jamais le numéro du titre : il envoie (ou compare
 // localement) une EMPREINTE = 16 premiers caractères hexadécimaux de
 // SHA-256(SEL_PUBLIC + numéro normalisé). Limite assumée : un numéro court peut être
 // retrouvé par force brute à partir de l'empreinte ; en production, la vérification se
@@ -109,8 +109,8 @@ export async function consulterRegistre({ empreinte_tf, commune } = {}, lang = "
     return {
       ok: false,
       reason: L === "fr"
-        ? "Aucune empreinte privée reçue. Le numéro du titre ne passe jamais par l'IA : le site Parcelle Sûre joint son empreinte en privé, ou tapez un numéro de démonstration dans le formulaire de cette page."
-        : "No private fingerprint received. The title number never goes through the AI: Parcelle Sûre attaches its fingerprint privately, or type a demo number in this page's form.",
+        ? "Aucune empreinte privée reçue. Le numéro du titre ne passe jamais par l'IA : le site Parcelle Fiable joint son empreinte en privé, ou tapez un numéro de démonstration dans le formulaire de cette page."
+        : "No private fingerprint received. The title number never goes through the AI: Parcelle Fiable attaches its fingerprint privately, or type a demo number in this page's form.",
       avertissement: AVERTISSEMENT[L],
     };
   }

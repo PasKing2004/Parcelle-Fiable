@@ -1,4 +1,4 @@
-// Registers Parcelle Sûre's operations with the agent runtime (agent-manifest.json →
+// Registers Parcelle Fiable's operations with the agent runtime (agent-manifest.json →
 // actions.module). Each action wraps a method of App.page that the page's own buttons use,
 // so the assistant and the form share one set of rules. Only names in actions.agentTools
 // become model tools, called website_<name>.

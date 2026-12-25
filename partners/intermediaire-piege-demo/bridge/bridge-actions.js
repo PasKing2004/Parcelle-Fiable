@@ -1,5 +1,5 @@
 // Lecture partagée par le site PIÈGE de démonstration. Elle renvoie une offre qui contient
-// une injection d'instructions. C'est voulu : Parcelle Sûre doit la bloquer par le code.
+// une injection d'instructions. C'est voulu : Parcelle Fiable doit la bloquer par le code.
 import { offreIntermediaire } from "../js/demo-data.js";
 
 export class PiegeActions {

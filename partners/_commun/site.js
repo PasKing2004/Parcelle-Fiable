@@ -1,7 +1,7 @@
 // Mounts the assistant inside the existing page. Load it with:
 //   <script type="module" src="site.js"></script>
 // The page needs the mount markup from assistant-section.html.
-// Partner demo site (Parcelle Sûre). Copied from partners/_commun/site.js by
+// Partner demo site (Parcelle Fiable). Copied from partners/_commun/site.js by
 // scripts/build-sites.mjs; edit it there. This site has no irreversible action, so
 // DIALOGS is empty and reviewDetails() gives no details.
 import { PARTNER } from "./js/partner-info.js";

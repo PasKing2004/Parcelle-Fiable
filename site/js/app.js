@@ -1,4 +1,4 @@
-// Parcelle Sûre — objet de page (App.page) : l'état du dossier et une méthode par opération.
+// Parcelle Fiable — objet de page (App.page) : l'état du dossier et une méthode par opération.
 // Les boutons de la page et les agents (site-actions.js) appellent les MÊMES méthodes.
 // Une opération refuse une entrée invalide par {ok:false, reason} sans rien changer.
 //
@@ -65,10 +65,12 @@ export class App {
     this.avis = { avocat_vendeur: null, enqueteur: null };
     this.partenaires = Object.fromEntries(PARTENAIRES.map((p) => [p.id, { statut: "non_contacte", texte: "", alerte: false, bloque: false, heure: null }]));
     this.consentements = [];
+    this.coches = new Set(); // points de la liste « Avant de payer » cochés par le visiteur
     this.recu = null;
     this.chrono = null; // durées réelles mesurées pendant la vérification (frise de la page)
     this.enAttente = null; // partenaire dont la carte de consentement est ouverte
     this.ecouteurs = new Set();
+    this.ecouteursLangue = new Set();
     this.demanderAccord = demanderAccord; // async (carte) => "allow" | "decline"
     this.fetcher = fetcher || ((url) => globalThis.fetch(url, { credentials: "omit", cache: "no-store" }));
     this.dom = dom;
@@ -215,6 +217,35 @@ export class App {
     return { ok: true, message: "Empreinte privée prête. Elle part seulement vers les Domaines (démo), en données privées, après l'accord du visiteur.", sly_data: { empreinte_tf: empreinte } };
   }
 
+  /**
+   * Les Domaines ne peuvent rien vérifier sans titre foncier (ou sans son numéro) : la carte
+   * le dit tout de suite et son bouton est désactivé. null quand la consultation a un sens.
+   */
+  etatDomaines() {
+    const type = this.faits.type_document;
+    if (type && type !== "inconnu" && type !== "titre_foncier") return { raison: "sans_titre" };
+    if (!this.titrePrive) return { raison: "sans_numero" };
+    return null;
+  }
+
+  /** Coche ou décoche un point de la liste « Avant de payer » (par son texte). */
+  cocherTache(texte, coche) {
+    if (this.recu) return { ok: false, reason: "Dossier scellé." };
+    const r = this.resultat();
+    const textes = r ? r.checklist.map((c) => c.text || c.label || c.id) : [];
+    if (!textes.includes(texte)) return { ok: false, reason: "Point inconnu." };
+    if (coche) this.coches.add(texte); else this.coches.delete(texte);
+    return { ok: true, ...this.avancement() };
+  }
+
+  /** Combien de points de la liste « Avant de payer » sont faits. */
+  avancement() {
+    const r = this.resultat();
+    const textes = r ? r.checklist.map((c) => c.text || c.label || c.id) : [];
+    const faits = textes.filter((t) => this.coches.has(t));
+    return { faits: faits.length, total: textes.length, textes_faits: faits };
+  }
+
   /** Ce que montrerait le dialogue de scellage, ou la raison du refus. Ne change rien. */
   verifierScellage() {
     const r = this.resultat();
@@ -222,9 +253,15 @@ export class App {
     if (this.recu) return { ok: false, reason: fr ? "Ce dossier est déjà scellé. Commencez un nouveau dossier pour vérifier un autre papier." : "This file is already sealed. Start a new file to check another paper." };
     if (!r) return { ok: false, reason: fr ? "Rien à sceller : vérifiez d'abord le papier (formulaire ou conseiller)." : "Nothing to seal: check the paper first." };
     const contactes = PARTENAIRES.filter((p) => this.partenaires[p.id].statut === "contacte").map((p) => (fr ? p.libelle : p.libelle_en));
+    const M = MOTS[this.lang];
+    const av = this.avancement();
+    const incomplet = av.total > 0 && av.faits < av.total;
     return {
       ok: true,
+      avancement: { faits: av.faits, total: av.total },
+      avertissement: incomplet ? M.sceller_attention(av.faits, av.total) : null,
       details: {
+        [M.sceller_liste]: M.sceller_liste_val(av.faits, av.total),
         [fr ? "Verdict du code" : "Code verdict"]: MOTS[this.lang].verdict[r.verdict],
         [fr ? "Constats" : "Findings"]: r.findings.map((f) => f.rule).join(", ") || "—",
         [fr ? "Partenaires contactés" : "Partners contacted"]: contactes.join(", ") || (fr ? "aucun" : "none"),
@@ -261,6 +298,7 @@ export class App {
     this.base = checkDocument(faits, { lang: this.lang });
     const t2 = maintenant();
     this.verifieA = new Date().toISOString();
+    this.coches = new Set(); // nouvelle vérification = nouvelle liste
     this.chrono = { lire_ms: t1 - t0, regles_ms: t2 - t1, debat_ms: 0, sceller_ms: null };
     const t3 = maintenant();
     this.debat();
@@ -374,9 +412,10 @@ export class App {
     const etat0 = this.partenaires[p.id];
     // Domaines sans numéro de titre : il n'y a rien à comparer au registre. La page le dit
     // tout de suite (c'est un signal d'alerte), sans carte de consentement ni requête.
-    if (id === "domaines" && !this.titrePrive) {
+    const dom = id === "domaines" ? this.etatDomaines() : null;
+    if (dom) {
       const M = MOTS[this.lang];
-      etat0.texte = this.faits.type_document && this.faits.type_document !== "titre_foncier" ? M.domaines_sans_titre : M.domaines_sans_numero;
+      etat0.texte = dom.raison === "sans_titre" ? M.domaines_sans_titre : M.domaines_sans_numero;
       etat0.alerte = true;
       this.version++;
       this.rendre();
@@ -396,11 +435,15 @@ export class App {
     const etat = this.partenaires[p.id];
     let data;
     const tP = globalThis.performance?.now?.() ?? Date.now();
+    // Pendant l'attente, la carte dit « Contact en cours… » (pas encore « Contacté »).
+    etat.enCours = true;
+    this.rendre();
     try {
       const res = await this.fetcher(p.donnees);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = await res.json();
     } catch (err) {
+      etat.enCours = false;
       etat.texte = this.lang === "en" ? `Partner unreachable (${err.message}). It may not be online yet.` : `Partenaire injoignable (${err.message}). Il n'est peut-être pas encore en ligne.`;
       etat.alerte = false;
       this.rendre();
@@ -408,6 +451,7 @@ export class App {
     }
     const empreinte = id === "domaines" && this.titrePrive ? await empreinteTf(this.titrePrive) : null;
     const lu = PartnerClient.interpreter(id, data, { facts: this.faits, empreinte, lang: this.lang });
+    etat.enCours = false;
     // Tout texte venu d'un partenaire passe par la garde du code avant d'être affiché.
     const garde = this.noterReponsePartenaire(p.host, lu.texte);
     etat.ms = (globalThis.performance?.now?.() ?? Date.now()) - tP;
@@ -440,6 +484,7 @@ export class App {
       faits_saisis: { ...this.faits },
       constats: r.findings.map((f) => ({ rule: f.rule, severity: f.severity, title: f.title, article: f.article, source: f.source })),
       a_faire: r.checklist.map((c) => c.text || c.label || c.id),
+      a_faire_faits: this.avancement().textes_faits,
       audit: r.audit || [],
       debat: this.debat(),
       partenaires: PARTENAIRES.map((p) => ({ id: p.id, origine: p.host, statut: this.partenaires[p.id].statut, bloque: this.partenaires[p.id].bloque })),
@@ -469,6 +514,7 @@ export class App {
     this.avis = { avocat_vendeur: null, enqueteur: null };
     for (const id of Object.keys(this.partenaires)) this.partenaires[id] = { statut: "non_contacte", texte: "", alerte: false, bloque: false, heure: null };
     this.consentements = [];
+    this.coches = new Set();
     this.recu = null;
     this.chrono = null;
     this.enAttente = null;
@@ -490,9 +536,23 @@ export class App {
 
   setLangue(lang) {
     this.lang = lang === "en" ? "en" : "fr";
-    if (this.base && !this.recu) this.base = checkDocument(this.faits, { lang: this.lang });
+    // Même scellé, l'affichage change de langue : le reçu, lui, reste figé dans this.recu.
+    if (this.base) {
+      // Les points cochés sont gardés par position : leurs textes changent de langue.
+      const avant = this.resultat()?.checklist.map((c) => c.text || c.label || c.id) || [];
+      const pos = avant.map((t, i) => (this.coches.has(t) ? i : -1)).filter((i) => i >= 0);
+      this.base = checkDocument(this.faits, { lang: this.lang });
+      const apres = this.resultat()?.checklist.map((c) => c.text || c.label || c.id) || [];
+      this.coches = new Set(pos.map((i) => apres[i]).filter(Boolean));
+    }
     this.dom?.appliquerTextes();
     this.rendre();
+    for (const f of this.ecouteursLangue) f(this.lang);
+  }
+
+  /** Prévenir (ex. le conseiller IA) quand la page change de langue. */
+  onLangue(fn) {
+    this.ecouteursLangue.add(fn);
   }
 
   // ---------------------------------------------------------------- affichage
@@ -504,6 +564,29 @@ export class App {
   afficherRequisition(texte) {
     this.dom?.requisition(texte);
   }
+}
+
+/**
+ * L'état de la barre d'étapes : une étape est « faite » seulement pour le dossier en cours.
+ * Après « Nouveau dossier », tout revient à zéro.
+ */
+export function etatsEtapes(app) {
+  const r = app.resultat();
+  return {
+    1: Boolean(r),
+    2: Boolean(r),
+    3: Object.values(app.partenaires).some((p) => p.statut !== "non_contacte"),
+    4: Boolean(app.recu),
+  };
+}
+
+/** Une heure ISO en heure de ce téléphone, « 15:14:00 » : la seule convention de la page. */
+export function heureLocale(iso, lang = "fr", avecDate = false) {
+  const h = new Date(iso);
+  if (Number.isNaN(h.getTime())) return "";
+  const loc = lang === "en" ? "en-GB" : "fr-FR";
+  const heure = h.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return avecDate ? `${h.toLocaleDateString(loc)} ${heure}` : heure;
 }
 
 /** Vue de la page : 4 étapes (papier, résultat, partenaires, avant de payer) + conseiller. */
@@ -538,6 +621,14 @@ export class PageView {
       this.$(id)?.addEventListener("click", () => {
         // Un exemple remplit seulement le formulaire : le résultat reste vide jusqu'au clic sur « Vérifier ».
         this.remplir(EXEMPLES[id]);
+        // « Titre foncier vérifié » apporte son numéro de démo (champ privé) pour montrer la
+        // carte d'accord des Domaines ; les autres exemples retirent ce numéro de démo.
+        const titre = this.$("titre-prive");
+        if (titre) {
+          if (id === "ex-tf" && !titre.value) titre.value = "DEMO-1002";
+          else if (id !== "ex-tf" && titre.value === "DEMO-1002") titre.value = "";
+          app.setTitrePrive(titre.value);
+        }
         app.nouveauDossier();
         this.formModifie = false;
         this.majNoteModifie();
@@ -557,6 +648,7 @@ export class PageView {
       this.formModifie = false;
       app.nouveauDossier();
       this.majCompteurs();
+      this.etapeActive("etape-1");
       this.$("etape-1")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     });
     this.$("bouton-imprimer").addEventListener("click", () => {
@@ -626,11 +718,7 @@ export class PageView {
       const ligne = (globalThis.innerHeight || 800) * 0.35;
       let courant = sections[0].id;
       for (const s of sections) if (s.getBoundingClientRect().top <= ligne) courant = s.id;
-      for (const a of liens) {
-        const actif = a.getAttribute("href") === `#${courant}`;
-        a.classList.toggle("actif", actif);
-        if (actif) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current");
-      }
+      this.etapeActive(courant);
     };
     const planifier = () => { if (!prevu) { prevu = true; (globalThis.requestAnimationFrame || setTimeout)(maj); } };
     globalThis.addEventListener("scroll", planifier, { passive: true });
@@ -638,15 +726,26 @@ export class PageView {
     maj();
   }
 
+  /** Souligne l'étape en cours (par l'id de sa section). */
+  etapeActive(id) {
+    for (const a of this.liensEtapes || []) {
+      const actif = a.getAttribute("href") === `#${id}`;
+      a.classList.toggle("actif", actif);
+      if (actif) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current");
+    }
+  }
+
   majEtapes(app) {
-    const r = app.resultat();
-    const faits = {
-      1: Boolean(r),
-      2: Boolean(r),
-      3: Object.values(app.partenaires).some((p) => p.statut !== "non_contacte"),
-      4: Boolean(app.recu),
-    };
-    for (const a of this.liensEtapes || []) a.classList.toggle("fait", Boolean(faits[a.dataset.etape]));
+    const faits = etatsEtapes(app);
+    const M = MOTS[app.lang];
+    for (const a of this.liensEtapes || []) {
+      const fait = Boolean(faits[a.dataset.etape]);
+      a.classList.toggle("fait", fait);
+      // Pour les lecteurs d'écran : « Papier, fait ».
+      let sr = a.querySelector(".sr-etat");
+      if (!sr) { sr = this.doc.createElement("span"); sr.className = "sr sr-etat"; a.append(sr); }
+      sr.textContent = fait ? `\u00A0(${M.tl_etat.fait})` : "";
+    }
   }
 
   /** « 3/9 renseignés » sur chaque groupe replié. */
@@ -763,7 +862,7 @@ export class PageView {
     const check = app.verifierScellage();
     if (!check.ok) { this.$("etat-sceau").textContent = check.reason; return; }
     const M = MOTS[app.lang];
-    const ok = await ouvrirDialogue(this.doc, { titre: M.sceller_titre, phrase: M.sceller_phrase, details: check.details, oui: M.sceller_oui, non: M.sceller_non });
+    const ok = await ouvrirDialogue(this.doc, { titre: M.sceller_titre, phrase: M.sceller_phrase, alerte: check.avertissement, details: check.details, oui: M.sceller_oui, non: M.sceller_non });
     if (ok) await app.sceller();
   }
 
@@ -822,7 +921,7 @@ export class PageView {
       feu.className = `feu feu-${v}`;
       feu.textContent = M.verdict[r.verdict];
       const h = app.verifieA ? new Date(app.verifieA) : null;
-      this.$("verifie-a").textContent = h ? M.verifie_a(h.toLocaleTimeString(L === "en" ? "en-GB" : "fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })) : "";
+      this.$("verifie-a").textContent = h ? M.verifie_a(heureLocale(app.verifieA, L)) : "";
       this.$("decide-par").textContent = `${M.decide_par}${r.ruleset_version}).`;
       const n = { ROUGE: 0, ORANGE: 0, VERT: 0 };
       for (const f of r.findings) n[f.severity] = (n[f.severity] || 0) + 1;
@@ -837,7 +936,7 @@ export class PageView {
         if (bloque) det.open = true;
         const sum = d.createElement("summary");
         const tete = el("span", "constat-tete");
-        tete.append(el("span", `badge badge-${sev}`, f.severity), el("span", "regle", f.rule));
+        tete.append(el("span", `badge badge-${sev}`, M.sev[f.severity] || f.severity), el("span", "regle", f.rule));
         const ia = f.rule === "PS-IA-01";
         tete.append(el("span", `origine ${ia ? "origine-ia" : "origine-code"}`, ia ? M.par_ia : M.par_code));
         sum.append(tete, el("strong", "constat-titre", f.title));
@@ -869,7 +968,6 @@ export class PageView {
     const demander = this.$("a-demander");
     demander.replaceChildren();
     if (r) {
-      if (this.cochesPour !== app.verifieA) { this.coches = new Set(); this.cochesPour = app.verifieA; }
       r.checklist.forEach((c, i) => {
         const texte = c.text || c.label || c.id;
         const li = el("li", "tache");
@@ -877,9 +975,10 @@ export class PageView {
         const box = d.createElement("input");
         box.type = "checkbox";
         box.id = `tache-${i}`;
-        box.checked = this.coches.has(texte);
+        box.checked = app.coches.has(texte);
+        box.disabled = Boolean(app.recu);
         box.addEventListener("change", () => {
-          if (box.checked) this.coches.add(texte); else this.coches.delete(texte);
+          app.cocherTache(texte, box.checked);
           li.classList.toggle("cochee", box.checked);
           this.majProgression(app);
         });
@@ -915,12 +1014,25 @@ export class PageView {
     for (const p of PARTENAIRES) {
       const etat = app.partenaires[p.id];
       const attend = app.enAttente === p.id;
-      const card = el("article", `partenaire${etat.bloque ? " bloque" : etat.alerte ? " alerte" : ""} statut-${etat.statut}${attend ? " attend" : ""}`);
+      const enCours = Boolean(etat.enCours);
+      // Domaines sans titre (ou sans numéro) : rien à consulter, et la carte le dit d'emblée.
+      const dom = p.id === "domaines" && !app.recu ? app.etatDomaines() : null;
+      const card = el("article", `partenaire${etat.bloque ? " bloque" : etat.alerte || dom ? " alerte" : ""} p-${etat.statut}${attend ? " attend" : ""}${enCours ? " en-cours" : ""}`);
+      card.setAttribute("aria-labelledby", `p-titre-${p.id}`);
       const tete = el("div", "partenaire-tete");
-      tete.append(el("h3", "", L === "en" ? p.libelle_en : p.libelle));
-      const rien = etat.statut === "non_contacte" && etat.texte && etat.alerte;
-      const statut = attend ? M.tl_etat.accord : rien ? M.rien_a_verifier : { non_contacte: M.non_contacte, contacte: M.contacte, refuse: M.refuse }[etat.statut];
-      tete.append(el("span", `statut statut-${attend ? "attend" : etat.bloque ? "bloque" : rien ? "alerte" : etat.statut}`, etat.bloque ? M.tl_etat.bloque : statut));
+      const h = el("h3", "", L === "en" ? p.libelle_en : p.libelle);
+      h.id = `p-titre-${p.id}`;
+      tete.append(h);
+      const rien = Boolean(dom) || (etat.statut === "non_contacte" && etat.texte && etat.alerte);
+      let statut; let cls;
+      if (etat.bloque) { statut = M.statut_bloque; cls = "bloque"; }
+      else if (enCours) { statut = M.en_cours; cls = "attend"; }
+      else if (attend) { statut = M.statut_accord; cls = "attend"; }
+      else if (rien && etat.statut === "non_contacte") { statut = dom?.raison === "sans_numero" ? M.numero_requis : M.rien_a_verifier; cls = "alerte"; }
+      else { statut = { non_contacte: M.non_contacte, contacte: M.contacte, refuse: M.refuse }[etat.statut]; cls = etat.statut; }
+      const badge = el("span", `statut statut-${cls}`, statut);
+      tete.append(badge);
+      const role = el("p", "role-partenaire", M.role_partenaire[p.id] || "");
       const meta = el("p", "meta");
       const lien = el("a", "", p.host);
       lien.href = p.page;
@@ -928,15 +1040,30 @@ export class PageView {
       lien.target = "_blank";
       meta.append(lien);
       if (etat.ms) meta.append(el("span", "duree", ` · ${M.ms(etat.ms)}`));
-      const b = el("button", "secondaire", attend ? `${M.tl_etat.accord}…` : M.consulter);
+      let libelleBouton = M.consulter;
+      if (attend) libelleBouton = `${M.statut_accord}…`;
+      else if (enCours) libelleBouton = M.en_cours;
+      else if (dom) libelleBouton = dom.raison === "sans_titre" ? M.rien_a_consulter : M.numero_requis;
+      const b = el("button", "secondaire", libelleBouton);
       b.type = "button";
-      b.disabled = Boolean(app.recu) || attend;
+      b.disabled = Boolean(app.recu) || attend || enCours || Boolean(dom);
+      if (dom) b.setAttribute("aria-describedby", `p-note-${p.id}`);
       b.addEventListener("click", () => app.consulterPartenaire(p.id));
-      card.append(tete, meta);
-      if (etat.texte) {
+      card.append(tete, role, meta);
+      if (dom) {
+        const note = el("p", "reponse reponse-alerte", dom.raison === "sans_titre" ? M.domaines_court_sans_titre : M.domaines_court_sans_numero);
+        note.id = `p-note-${p.id}`;
+        card.append(note);
+      } else if (enCours && !etat.texte) {
+        card.append(el("p", "reponse reponse-attente", M.en_cours_texte));
+      } else if (etat.texte) {
         if (etat.bloque) {
           const rep = el("div", "reponse reponse-bloquee");
-          rep.append(el("span", "tampon", M.tampon), el("p", "reponse-lab", M.texte_bloque), el("s", "barre", `${redactTitreNumbers(etat.texte).slice(0, 160)}…`), el("p", "garde", M.garde_bloque));
+          const bandeau = el("div", "bloque-tete");
+          bandeau.append(el("span", "tampon", M.tampon), el("p", "reponse-lab", M.contenu_ignore));
+          const recu = el("p", "texte-recu");
+          recu.append(el("span", "texte-recu-lab", M.texte_bloque + " "), el("s", "barre", `${redactTitreNumbers(etat.texte).slice(0, 160)}…`));
+          rep.append(bandeau, recu, el("p", "garde", M.garde_bloque));
           card.append(rep);
         } else {
           card.append(el("p", `reponse${etat.alerte ? " reponse-alerte" : ""}`, etat.texte));
@@ -949,11 +1076,16 @@ export class PageView {
     const j = this.$("journal");
     j.replaceChildren();
     this.$("t-journal-vide").hidden = app.consentements.length > 0;
+    const jh = this.$("journal-heure");
+    if (jh) { jh.textContent = M.heure_locale; jh.hidden = app.consentements.length === 0; }
     const nj = this.$("n-journal");
     if (nj) nj.textContent = app.consentements.length ? M.accords(app.consentements.length) : "";
     for (const c of app.consentements) {
       const li = el("li", `accord accord-${c.decision === "decline" ? "refus" : "ok"}`);
-      li.append(el("time", "heure", `${c.heure.slice(11, 19)} UTC`), el("span", "", ` ${c.libelle || c.origine} · `), el("strong", "", c.decision === "decline" ? M.refuse : M.contacte), el("span", "canal", ` · ${c.canal}`));
+      const t = el("time", "heure", heureLocale(c.heure, L));
+      t.dateTime = c.heure;
+      const canal = c.canal === "assistant" ? M.canal_assistant : M.canal_page;
+      li.append(t, el("span", "", ` ${c.libelle || c.origine} · `), el("strong", "", c.decision === "decline" ? M.refuse : M.contacte), el("span", "canal", ` · ${canal}`));
       j.append(li);
     }
     // Sceau
@@ -964,7 +1096,7 @@ export class PageView {
     if (app.recu) {
       const h = new Date(app.recu.horodatage);
       this.$("recu-titre").textContent = M.recu_titre;
-      this.$("recu-heure").textContent = M.recu_heure(h.toLocaleString(L === "en" ? "en-GB" : "fr-FR"));
+      this.$("recu-heure").textContent = M.recu_heure(heureLocale(app.recu.horodatage, L, true));
       this.$("bouton-telecharger").textContent = M.telecharger;
       this.$("etat-sceau").textContent = "";
       if (!avant) this.ecrireEmpreinte(app.recu.sha256); else if (!this.ecritEnCours) this.$("recu-hash").textContent = app.recu.sha256;
@@ -1019,7 +1151,7 @@ export class PageView {
       t.textContent = M.tl[e.cle];
       const etat = d.createElement("span");
       etat.className = "sr";
-      etat.textContent = ` (${M.tl_etat[e.etat === "alerte" ? "fait" : e.etat]})`;
+      etat.textContent = `\u00A0(${M.tl_etat[e.etat === "alerte" ? "fait" : e.etat]})`;
       t.append(etat);
       const det = d.createElement("p");
       det.className = "tl-detail";
@@ -1040,7 +1172,7 @@ export class PageView {
     const r = app.resultat();
     const M = MOTS[app.lang];
     const total = r ? r.checklist.length : 0;
-    const n = r ? r.checklist.filter((c) => this.coches?.has(c.text || c.label || c.id)).length : 0;
+    const n = r ? r.checklist.filter((c) => app.coches.has(c.text || c.label || c.id)).length : 0;
     const pct = total ? Math.round((n / total) * 100) : 0;
     this.$("prog-compte").textContent = M.progression(n, total);
     this.$("prog-rempli").style.width = `${pct}%`;
@@ -1070,17 +1202,26 @@ export class PageView {
 }
 
 /** Petit dialogue de confirmation de la page (consentement ou scellage). */
-export function ouvrirDialogue(doc, { titre, phrase, details = {}, oui, non, classe = "" }) {
+export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}, oui, non, classe = "" }) {
   return new Promise((resolve) => {
     const dialog = doc.createElement("dialog");
     dialog.className = `assistant-review ${classe}`.trim();
     const h = doc.createElement("h2");
     h.textContent = titre;
+    h.id = `dialogue-titre-${Date.now()}`;
+    dialog.setAttribute("aria-labelledby", h.id);
     h.tabIndex = -1;
     h.autofocus = true;
     const p = doc.createElement("p");
     p.textContent = phrase;
     dialog.append(h, p);
+    if (alerte) {
+      const a = doc.createElement("p");
+      a.className = "dialogue-alerte";
+      a.setAttribute("role", "alert");
+      a.textContent = alerte;
+      dialog.append(a);
+    }
     const dl = doc.createElement("dl");
     for (const [k, v] of Object.entries(details)) {
       const dt = doc.createElement("dt");

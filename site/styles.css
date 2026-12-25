@@ -1,4 +1,4 @@
-/* Parcelle Sûre — « Registre foncier lumineux » : papier officiel, lisible au soleil.
+/* Parcelle Fiable — « Registre foncier lumineux » : papier officiel, lisible au soleil.
    Aucune image ni bibliothèque : SVG en ligne, trois polices locales (sous-ensemble latin, OFL). */
 @font-face { font-family: "Inter"; src: url("fonts/inter-latin.woff2") format("woff2"); font-weight: 400 600; font-style: normal; font-display: swap; }
 @font-face { font-family: "Fraunces"; src: url("fonts/fraunces-600-latin.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
@@ -205,11 +205,15 @@ details.sous[open] { padding-bottom: 12px; }
 .decision { font-weight: 600; font-size: var(--t14); margin-top: 12px; }
 
 /* Étape 3 : partenaires */
-.partenaires { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+/* Deux colonnes (la page fait au plus 960 px) ; une seule sur téléphone. */
+.partenaires { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .partenaires { grid-template-columns: 1fr; } }
 .partenaire { position: relative; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--filet); border-radius: var(--r12); padding: 16px; background: var(--carte); transition: border-color .2s var(--doux-mvt); }
-.partenaire-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.partenaire-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 6px 8px; }
+.partenaire-tete h3 { flex: 1 1 12ch; min-width: 0; }
+.role-partenaire { margin: 0; font-size: var(--t14); color: var(--texte); line-height: 1.45; }
 .partenaire h3 { margin: 0; font-size: var(--t16); }
-.statut { flex: none; font-size: var(--t12); font-weight: 600; padding: 3px 8px; border-radius: var(--rond); background: var(--fond); color: var(--doux); white-space: nowrap; }
+.statut { flex: none; max-width: 100%; font-size: var(--t12); font-weight: 600; padding: 3px 8px; border-radius: var(--rond); background: var(--fond); color: var(--doux); white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .statut-contacte { background: var(--vert-fond); color: var(--vert); }
 .statut-refuse { background: var(--fond); color: var(--doux); }
 .statut-attend { background: var(--orange-fond); color: var(--orange); white-space: normal; }
@@ -224,9 +228,17 @@ details.sous[open] { padding-bottom: 12px; }
 .partenaire.alerte { border-color: var(--orange-filet); }
 .partenaire.bloque { border: 2px solid var(--rouge); background: var(--rouge-fond); }
 .partenaire.bloque .partenaire-tete { padding-right: 0; }
-.reponse-bloquee .tampon { position: relative; top: auto; right: auto; float: right; margin: 0 -2px 8px 12px; }
+/* Le tampon a sa propre ligne : il ne recouvre jamais le texte barré. */
+.bloque-tete { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--rouge-filet); }
+.reponse-bloquee .tampon { position: static; flex: none; margin: 2px 0; }
+.texte-recu { margin: 0; }
+.texte-recu-lab { display: block; font-size: var(--t12); font-weight: 600; color: var(--doux); margin-bottom: 2px; }
+.reponse-attente { background: var(--orange-fond); color: #7A2E0E; border-left: 3px solid var(--orange); }
+.reponse-attente::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--orange); border-right-color: transparent; border-radius: 50%; animation: tourne .9s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.partenaire.en-cours { border-color: var(--orange); }
 .reponse-bloquee { background: #fff; border: 1px solid var(--rouge-filet); }
-.reponse-lab { font-weight: 600; color: var(--rouge); margin: 0 0 4px; font-size: var(--t12); text-transform: uppercase; letter-spacing: .04em; }
+.reponse-lab { font-weight: 600; color: var(--rouge); margin: 0; font-size: var(--t14); letter-spacing: .01em; }
 .reponse-bloquee s { color: #6B4A47; text-decoration-color: var(--rouge); text-decoration-thickness: 2px; }
 .reponse-bloquee .garde { margin: 8px 0 0; color: var(--rouge); font-weight: 500; }
 .journal { list-style: none; padding: 0; font-size: var(--t14); }
@@ -271,7 +283,7 @@ body.scelle #bouton-sceller { display: none; }
 .cachet { flex: none; animation: cachet .5s var(--fort-mvt) both; filter: drop-shadow(0 4px 6px rgba(11,74,56,.25)); }
 @keyframes cachet { from { transform: scale(1.4) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .recu-corps { min-width: 0; flex: 1; }
-.recu-titre { font-size: var(--t20); margin: 0; }
+.recu-titre { font-size: var(--t20); margin: 0; font-family: var(--serif); font-weight: 600; }
 .recu-heure { font: 500 var(--t12)/1.5 var(--mono); color: var(--doux); }
 .recu-hash-lab { margin: 12px 0 4px; font-size: var(--t12); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--doux); }
 .hash { font: 500 var(--t14)/1.6 var(--mono); color: var(--encre); background: #fff; border: 1px solid var(--filet); border-radius: var(--r6); padding: 8px 10px; overflow-wrap: anywhere; min-height: 3.6em; }
@@ -281,6 +293,16 @@ button.copie { background: var(--vert-fond); border-color: var(--vert); color: v
 .assistant-note { font-size: var(--t14); color: var(--doux); }
 #assistant-status { font-size: var(--t14); background: var(--fond); border-radius: var(--r12); padding: 10px 12px; }
 
+.dialogue-alerte { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--r12); background: var(--orange-fond); color: #7A2E0E; border-left: 3px solid var(--orange); font-weight: 600; font-size: var(--t14); }
+.details-tech { margin-top: 8px; }
+.details-tech > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-weight: 500; color: var(--texte); }
+.details-tech ul { margin: 4px 0 0; padding-left: 18px; }
+/* Le repli « Détails techniques » du conseiller : une liste lisible, puis les noms techniques. */
+#agent-app .ns-action-status > summary { cursor: pointer; font-size: var(--t14); color: var(--doux); }
+#agent-app .ns-action-status .pf-actions { margin: 6px 0; font-size: var(--t14); color: var(--texte); }
+#agent-app .ns-action-status .pf-actions ul { margin: 4px 0 0; padding-left: 18px; }
+#agent-app .ns-action-status .pf-noms { margin: 8px 0 0; font-size: var(--t12); color: var(--doux); }
+#agent-app .ns-action-status .ns-action-list { font: 500 var(--t12)/1.5 var(--mono); color: var(--doux); margin: 2px 0 0; }
 footer { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; color: var(--doux); font-size: var(--t14); border-top: 1px solid var(--filet); }
 body.scelle #form-papier button[type="submit"] { opacity: .5; }
 
@@ -296,6 +318,7 @@ dialog.carte-accord dt:nth-of-type(1) + dd { font-family: var(--mono); font-weig
 dialog.carte-accord dt:nth-of-type(3) + dd { background: var(--vert-fond); }
 dialog.carte-accord dt:nth-of-type(4), dialog.carte-accord dt:nth-of-type(4) + dd { background: var(--fond); }
 .dialogue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 420px) { .dialogue-actions { grid-template-columns: 1fr; } }
 body > dialog .dialogue-actions button { margin: 0; width: 100%; }
 
 @media (max-width: 640px) {
@@ -427,7 +450,7 @@ body > dialog button { margin-right: 8px; }
 @media (max-width: 760px) {
   .assistant-panels { grid-template-columns: 1fr; }
   /* On a phone, each detail goes under its label, so an email is not split. */
-  .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
+  .assistant-review dl, .assistant-review:not(.carte-accord) dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
   #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 540px; }
 }

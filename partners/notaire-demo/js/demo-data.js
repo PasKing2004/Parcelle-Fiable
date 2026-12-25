@@ -1,5 +1,5 @@
 // Notaire (DÉMO) — grille SYNTHÉTIQUE de recevabilité d'un papier pour une vente notariée.
-// Étude fictive. Les règles reprennent le droit cité par Parcelle Sûre (Ordonnance
+// Étude fictive. Les règles reprennent le droit cité par Parcelle Fiable (Ordonnance
 // n°2020-014, art. 56 et 255) mais ce n'est pas un avis d'un notaire réel.
 
 export const AVERTISSEMENT = {
@@ -7,7 +7,7 @@ export const AVERTISSEMENT = {
   en: "DEMONSTRATION: fictitious notary office. Not legal advice; only a real notary, after checking the original and a Land Registry request, can draw up the sale.",
 };
 
-export const DATE_REFORME = 2020; // Ordonnance n°2020-014 du 24/12/2020 (date pivot retenue par Parcelle Sûre)
+export const DATE_REFORME = 2020; // Ordonnance n°2020-014 du 24/12/2020 (date pivot retenue par Parcelle Fiable)
 
 export const TYPES = [
   "titre_foncier", "permis_occuper", "lettre_attribution", "cuh", "crh", "concession_urbaine",

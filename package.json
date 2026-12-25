@@ -1,7 +1,7 @@
 {
-  "name": "parcelle-sure",
+  "name": "parcelle-fiable",
   "version": "0.2.0",
-  "description": "Parcelle Sûre — Check Before You Buy Land in Mali. Deterministic land-law rules engine (Mali) for an open agentic website.",
+  "description": "Parcelle Fiable — Check Before You Buy Land in Mali. Deterministic land-law rules engine (Mali) for an open agentic website.",
   "type": "module",
   "license": "MIT",
   "private": true,

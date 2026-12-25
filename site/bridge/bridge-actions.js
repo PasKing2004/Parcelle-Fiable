@@ -1,4 +1,4 @@
-// Reads Parcelle Sûre shares with other agent websites. They run in a hidden frame on this
+// Reads Parcelle Fiable shares with other agent websites. They run in a hidden frame on this
 // site's origin, with no page: they use the rules engine directly and keep no state.
 // The rules are an open commons (CC BY 4.0) and the check only applies them to the facts
 // the calling site sends, so both reads are shared with every site ("*").
@@ -15,7 +15,7 @@ export class ParcelleBridgeActions {
     return [
       {
         name: "check_document",
-        description: "Run Parcelle Sûre's tested rules code (Mali land law, known scams) on the facts of a land paper. Give only the facts the buyer stated; never a title number or a name. Returns the code's verdict ROUGE, ORANGE or VERT, findings with article and official source, and the checklist. Changes nothing. Not legal advice.",
+        description: "Run Parcelle Fiable's tested rules code (Mali land law, known scams) on the facts of a land paper. Give only the facts the buyer stated; never a title number or a name. Returns the code's verdict ROUGE, ORANGE or VERT, findings with article and official source, and the checklist. Changes nothing. Not legal advice.",
         effect: "read",
         availability: "bridge",
         callerOrigins: ["*"],
@@ -24,7 +24,7 @@ export class ParcelleBridgeActions {
       },
       {
         name: "get_regles",
-        description: "Read Parcelle Sûre's open rules: one rule with article, exact quote and official source, or the short list. Changes nothing.",
+        description: "Read Parcelle Fiable's open rules: one rule with article, exact quote and official source, or the short list. Changes nothing.",
         effect: "read",
         availability: "bridge",
         callerOrigins: ["*"],
