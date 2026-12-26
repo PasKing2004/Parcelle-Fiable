@@ -5,7 +5,7 @@
 //   sur la gamme pentatonique Do Ré Mi Sol La ;
 // - la KORA : une corde pincée (Karplus-Strong) pour l'accord et le sceau ;
 // - le DJEMBÉ : la basse qui chute (ROUGE) et le « slap » claqué (BLOQUÉ) ;
-// - le kèsè-kèsè (hochet) pour le simple clic ;
+// - la plus petite lame du balafon pour le simple clic, et la gamme qui monte à chaque case cochée ;
 // - le TAMPON du guichet des Domaines frappé sur le bureau en bois (BLOQUÉ, scellé).
 //
 // Règles tenues par ce module :
@@ -23,7 +23,7 @@ export const VOLUME = 0.5;
 export const AMPLI = 9;
 export const PLAFOND = 0.7; // crête maximale (≈ −3,1 dBFS)
 // Gamme pentatonique mandingue (Hz, tempérée) : Do Ré Mi Sol La.
-export const GAMME = { do4: 261.63, mi4: 329.63, sol4: 392, la4: 440, do5: 523.25, re5: 587.33, mi5: 659.26, sol5: 783.99, la5: 880, do6: 1046.5 };
+export const GAMME = { do4: 261.63, mi4: 329.63, sol4: 392, la4: 440, do5: 523.25, re5: 587.33, mi5: 659.26, sol5: 783.99, la5: 880, do6: 1046.5, re6: 1174.66, mi6: 1318.51 };
 const G = GAMME;
 
 /**
@@ -31,8 +31,10 @@ const G = GAMME;
  * (lame, grain, kora, tom, slap, tampon), t: départ (s), d: durée (s), g: gain, f: Hz }.
  */
 export const SIGNAUX = {
-  // Un appui : un grain de kèsè-kèsè contre la calebasse.
-  clic: { duree: 0.04, vibre: null, notes: [{ k: "grain", t: 0, d: 0.035, g: 0.1 }] },
+  // Un appui : la mailloche effleure la plus petite lame du balafon (Do6), un « tok » de bois très court.
+  clic: { duree: 0.07, vibre: null, notes: [{ k: "lame", t: 0, d: 0.07, g: 0.05, f: G.do6 }] },
+  // Décocher : une lame grave et douce (Sol4), comme on revient en arrière.
+  decoche: { duree: 0.14, vibre: null, notes: [{ k: "lame", t: 0, d: 0.14, g: 0.04, f: G.sol4 }] },
   // Vérifier : une lame de balafon, légère.
   verifier: { duree: 0.3, vibre: null, notes: [{ k: "lame", t: 0, d: 0.28, g: 0.068, f: G.sol5 }] },
   // VERT : trois lames qui montent (Mi Sol La), chaleureuses.
@@ -48,6 +50,21 @@ export const SIGNAUX = {
   // Dossier scellé : le tampon, puis la kora dit Sol La Do.
   scelle: { duree: 0.6, vibre: [15], notes: [{ k: "tampon", t: 0, d: 0.16, g: 0.05 }, { k: "kora", t: 0.15, d: 0.24, g: 0.04, f: G.sol5 }, { k: "kora", t: 0.25, d: 0.24, g: 0.04, f: G.la5 }, { k: "kora", t: 0.35, d: 0.25, g: 0.045, f: G.do6 }] },
 };
+
+// « Avant de payer » : chaque case cochée joue la lame suivante du balafon. La liste monte
+// la gamme mandingue à mesure que le dossier se prépare ; la 8e case ajoute la kora.
+const ECHELLE_COCHES = [G.do5, G.re5, G.mi5, G.sol5, G.la5, G.do6, G.re6, G.mi6];
+ECHELLE_COCHES.forEach((f, i) => {
+  const notes = [{ k: "lame", t: 0, d: 0.22, g: 0.05, f }];
+  if (i === ECHELLE_COCHES.length - 1) notes.push({ k: "kora", t: 0.1, d: 0.3, g: 0.04, f: G.do6 });
+  SIGNAUX[`coche${i + 1}`] = { duree: Math.max(...notes.map((n) => n.t + n.d)), vibre: null, notes };
+});
+
+/** Le nom du signal d'une case cochée : la n-ième lame (1 à 8, bornée). */
+export function signalCoche(nombreCoches, coche = true) {
+  if (!coche) return "decoche";
+  return `coche${Math.min(ECHELLE_COCHES.length, Math.max(1, nombreCoches))}`;
+}
 
 /** La durée réelle d'une partition (fin de la dernière frappe), en secondes. */
 export function dureePartition(notes) {

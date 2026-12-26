@@ -1005,3 +1005,18 @@ test("sons : huit signaux maliens courts (balafon, kora, djembé, tampon), jamai
   assert.match(css, /@keyframes cachet \{ 0% \{ transform: scale\(1\.5\)/);
   assert.match(css, /\.tampon, \.tampon\.tombe, \.cachet,[^}]*\{ animation: none; \}/);
 });
+
+test("sons : clic = petite lame de balafon ; chaque case cochée monte la gamme, décocher redescend (retour PasKing 26/12)", async () => {
+  const S = await import(url(path.join(SITE, "js/sons.js")));
+  assert.equal(S.SIGNAUX.clic.notes[0].k, "lame");
+  assert.ok(S.dureePartition(S.SIGNAUX.clic.notes) <= 0.1);
+  const f = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => S.SIGNAUX[S.signalCoche(n)].notes[0].f);
+  for (let i = 1; i < f.length; i++) assert.ok(f[i] > f[i - 1], "la gamme monte");
+  assert.equal(S.signalCoche(12), "coche8");
+  assert.equal(S.signalCoche(0), "coche1");
+  assert.equal(S.signalCoche(3, false), "decoche");
+  for (let n = 1; n <= 8; n++) { const sig = S.SIGNAUX[`coche${n}`]; assert.ok(S.dureePartition(sig.notes) <= 0.6); for (const x of sig.notes) assert.ok(x.g <= 0.12); }
+  const appJs2 = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(appJs2, /this\.sons\.jouer\(signalCoche\(app\.coches\.size, box\.checked\)\)/);
+});
+

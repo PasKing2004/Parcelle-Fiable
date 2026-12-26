@@ -16,7 +16,7 @@ import { PARTENAIRES, SITE_PRINCIPAL } from "./partners.config.js";
 import { PartnerClient } from "./partner-client.js";
 import { TEXTES, MOTS } from "./i18n.js";
 import { ListeSelect } from "./liste-select.js";
-import { Sons } from "./sons.js";
+import { Sons, signalCoche } from "./sons.js";
 import { ENUMS, BOOLEENS, NOMBRES, LIBELLES, VALEURS, GROUPES, EXEMPLES, TOUS_LES_CHAMPS, AIDES, CHAMPS_CLES } from "./fields.js";
 
 const RULESET = getRuleset();
@@ -1039,6 +1039,7 @@ export class PageView {
         box.disabled = Boolean(app.recu);
         box.addEventListener("change", () => {
           app.cocherTache(texte, box.checked);
+          this.sons.jouer(signalCoche(app.coches.size, box.checked));
           li.classList.toggle("cochee", box.checked);
           this.majProgression(app);
         });
