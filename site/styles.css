@@ -307,7 +307,7 @@ ol.a-faire { list-style: none; padding: 0; margin: 8px 0 0; }
 .a-demander { margin-top: 16px; padding: 4px 16px 8px; border-radius: var(--r12); background: var(--orange-fond); border: 1px solid var(--orange-filet); }
 .a-demander h3 { color: #7A2E0E; }
 .a-demander ul { padding-left: 18px; font-size: var(--t14); }
-pre.requisition { white-space: pre-wrap; background: var(--fond); border: 1px dashed var(--filet-fort); border-radius: var(--r6); padding: 12px; font: 500 var(--t14)/1.6 var(--mono); }
+pre.requisition { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--fond); border: 1px dashed var(--filet-fort); border-radius: var(--r6); padding: 12px; font: 500 var(--t14)/1.6 var(--mono); }
 
 /* Sceau */
 body.scelle #bouton-sceller { display: none; }

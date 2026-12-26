@@ -31,7 +31,7 @@
   <script type="module" src="site.js"></script>
 </head>
 <body>
-  <div class="bandeau-demo" role="note"><span class="pastille-demo" id="t-demo-pastille">DÉMO</span><span class="sr">&nbsp;:&nbsp;</span> <span id="t-demo">Projet de concours : partenaires simulés, données inventées. Pas un avis juridique.</span></div>
+  <aside class="bandeau-demo" aria-labelledby="t-demo-pastille"><span class="pastille-demo" id="t-demo-pastille">DÉMO</span><span class="sr">&nbsp;:&nbsp;</span> <span id="t-demo">Projet de concours : partenaires simulés, données inventées. Pas un avis juridique.</span></aside>
   <header class="entete">
     <div class="entete-haut">
       <p class="marque"><svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="#0F5C46"/><path d="M9 22V10h14v12z" fill="none" stroke="#FAF7F0" stroke-width="1.6" stroke-dasharray="2.4 1.8"/><path d="M12.5 16.2l2.6 2.6 5-5.2" fill="none" stroke="#F5C26B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> <span id="t-titre">Parcelle Fiable</span></p>
@@ -196,7 +196,7 @@
         <button type="button" id="bouton-nouveau" class="secondaire">Nouveau dossier</button>
       </div>
       <p id="etat-sceau" role="status"></p>
-      <div id="recu" class="recu" role="group" aria-labelledby="recu-titre" hidden>
+      <div id="recu" class="recu" role="group" aria-labelledby="recu-titre" tabindex="-1" hidden>
         <svg class="cachet" viewBox="0 0 96 96" width="88" height="88" aria-hidden="true">
           <path d="M48.0 3.0 L52.6 7.3 L58.0 4.1 L61.5 9.3 L67.5 7.5 L69.8 13.3 L76.1 12.8 L77.0 19.0 L83.2 19.9 L82.7 26.2 L88.5 28.5 L86.7 34.5 L91.9 38.0 L88.7 43.4 L93.0 48.0 L88.7 52.6 L91.9 58.0 L86.7 61.5 L88.5 67.5 L82.7 69.8 L83.2 76.1 L77.0 77.0 L76.1 83.2 L69.8 82.7 L67.5 88.5 L61.5 86.7 L58.0 91.9 L52.6 88.7 L48.0 93.0 L43.4 88.7 L38.0 91.9 L34.5 86.7 L28.5 88.5 L26.2 82.7 L19.9 83.2 L19.0 77.0 L12.8 76.1 L13.3 69.8 L7.5 67.5 L9.3 61.5 L4.1 58.0 L7.3 52.6 L3.0 48.0 L7.3 43.4 L4.1 38.0 L9.3 34.5 L7.5 28.5 L13.3 26.2 L12.8 19.9 L19.0 19.0 L19.9 12.8 L26.2 13.3 L28.5 7.5 L34.5 9.3 L38.0 4.1 L43.4 7.3Z" fill="#0F5C46"/>
           <circle cx="48" cy="48" r="35" fill="none" stroke="#F5C26B" stroke-width="1.5" stroke-dasharray="2 3"/>

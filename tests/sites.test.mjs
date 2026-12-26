@@ -570,7 +570,7 @@ test("audit 2 : sceau dans l'arbre d'accessibilité — section titrée, vrais b
   for (const id of ["bouton-sceller", "bouton-nouveau", "bouton-copier", "bouton-imprimer-recu", "bouton-telecharger"]) {
     assert.match(html, new RegExp(`<button type="button" id="${id}"`), id);
   }
-  assert.match(html, /<div id="recu" class="recu" role="group" aria-labelledby="recu-titre" hidden>/);
+  assert.match(html, /<div id="recu" class="recu" role="group" aria-labelledby="recu-titre" tabindex="-1" hidden>/);
   assert.match(html, /<h3 class="recu-titre" id="recu-titre">/);
   for (const tag of ["<header", "<nav", "<main", "<footer"]) assert.ok(html.includes(tag), tag);
   // Séparateurs pour les lecteurs d'écran : « DÉMO : Projet… », « Le papier : 4/9 renseignés ».
@@ -996,7 +996,7 @@ test("sons : huit signaux maliens courts (balafon, kora, djembé, tampon), jamai
   const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
   assert.match(appJs, /addEventListener\("click", \(e\) => this\.sons\.geste\(e\)\)/);
   assert.match(appJs, /if \(!avant && app\.partenaires\[p\.id\]\?\.bloque\) this\.sons\.jouer\("bloque"\)/);
-  assert.match(appJs, /if \(app\.recu\) this\.sons\.jouer\("scelle"\)/);
+  assert.match(appJs, /if \(app\.recu\) \{\s*this\.sons\.jouer\("scelle"\)/);
   // Le conseiller IA et les actions du site ne déclenchent jamais de son.
   for (const f of ["site-actions.js", "site.js"]) assert.ok(!/sons\.jouer|Sons\(/.test(await readFile(path.join(SITE, f), "utf8")), f);
   // Les animations qui racontent la même chose ; coupées si le mouvement est réduit.
@@ -1101,4 +1101,93 @@ test("bug c : Sceller pendant une consultation en attente est refusé (FR/EN)", 
   livrer();
   await p;
   assert.equal((await app.sceller()).ok, true);
+});
+
+// Faux document minimal pour PageView : éléments avec id, closest, focus.
+function fauxDoc() {
+  const doc = { body: { tagName: "BODY" }, activeElement: null, defaultView: null, els: {} };
+  doc.activeElement = doc.body;
+  doc.getElementById = (id) => doc.els[id] || null;
+  doc.querySelector = (sel) => Object.values(doc.els).find((e) => e.dataset && sel === `[data-focus-cle="${e.dataset.focusCle}"]`) || null;
+  const elem = (props = {}) => {
+    const e = { isConnected: true, hidden: false, disabled: false, textContent: "", dataset: {}, parent: null, ...props };
+    e.focus = () => { doc.activeElement = e; };
+    e.closest = (sel) => { for (let n = e; n; n = n.parent) if (sel === "[data-focus-cle]" && n.dataset?.focusCle) return n; return null; };
+    return e;
+  };
+  return { doc, elem };
+}
+
+test("bug clavier : le focus revient sur la carte du partenaire après sa carte d'accord (Échap ou Autoriser) et passe au reçu après scellage", async () => {
+  const { PageView } = await import(url(path.join(SITE, "js/app.js")));
+  const { doc, elem } = fauxDoc();
+  const v = new PageView(doc);
+  // rendreTout reconstruit la carte : nouvelle carte, nouveau bouton (désactivé ou non).
+  let boutonActif = true;
+  v.rendreTout = () => {
+    for (const e of Object.values(doc.els)) e.isConnected = false;
+    const carte = elem({ dataset: { focusCle: "partenaire-geometre" } });
+    const b = elem({ parent: carte, disabled: !boutonActif });
+    carte.querySelector = () => (b.disabled ? null : b);
+    doc.els = { "p-carte-geometre": carte, "p-bouton": b };
+  };
+  v.rendreTout();
+  // 1. Carte d'accord fermée (Échap) : le navigateur a mis le focus sur la page (body).
+  v.focusRetour = "partenaire-geometre";
+  doc.activeElement = doc.body;
+  v.rendre({});
+  assert.equal(doc.activeElement, doc.els["p-bouton"], "focus sur le bouton Consulter reconstruit");
+  assert.equal(v.focusRetour, null);
+  // 2. Autoriser : pendant « Contact en cours… » le bouton est désactivé → la carte reçoit le focus.
+  boutonActif = false;
+  v.rendre({});
+  assert.equal(doc.activeElement, doc.els["p-carte-geometre"]);
+  // 3. La réponse arrive : la carte est reconstruite, le focus revient sur le bouton.
+  boutonActif = true;
+  v.rendre({});
+  assert.equal(doc.activeElement, doc.els["p-bouton"]);
+  // 4. Focus ailleurs sur la page (pas dans une carte) : rendre() ne le vole pas.
+  const autre = elem();
+  doc.activeElement = autre;
+  v.rendre({});
+  assert.equal(doc.activeElement, autre);
+  // Les cartes portent la clé et sont focalisables ; le reçu aussi.
+  const src = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(src, /card\.dataset\.focusCle = `partenaire-\$\{p\.id\}`;\s*card\.tabIndex = -1;/);
+  assert.match(src, /this\.focusRetour = `partenaire-\$\{p\.id\}`;/);
+  assert.match(src, /recu\.focus\(\{ preventScroll: true \}\)/);
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.match(html, /<div id="recu" [^>]*tabindex="-1"/);
+});
+
+test("bug langues : la note « Exemple … chargé » est retraduite au changement de langue", async () => {
+  const { PageView } = await import(url(path.join(SITE, "js/app.js")));
+  const { MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  const { doc, elem } = fauxDoc();
+  const v = new PageView(doc);
+  const note = elem();
+  const ex = elem({ textContent: "Bamako: verified land title" });
+  doc.els = { "note-exemple": note, "ex-tf": ex };
+  v.exempleNote = "ex-tf";
+  note.textContent = MOTS.fr.note_exemple("Bamako : titre foncier vérifié");
+  v.majNoteExemple("en");
+  assert.equal(note.textContent, MOTS.en.note_exemple("Bamako: verified land title"));
+  assert.doesNotMatch(note.textContent, /Vérifier|chargé/);
+  // Note cachée : rien n'est réécrit.
+  note.hidden = true; note.textContent = "x";
+  v.majNoteExemple("fr");
+  assert.equal(note.textContent, "x");
+});
+
+test("bug largeur 320 px : la réquisition (pointillés « …………… » sans coupure) se replie au lieu de faire défiler la page", async () => {
+  const css = await readFile(path.join(SITE, "styles.css"), "utf8");
+  const regle = css.match(/pre\.requisition \{[^}]*\}/)?.[0] || "";
+  assert.match(regle, /white-space: pre-wrap;/);
+  assert.match(regle, /overflow-wrap: anywhere;/);
+});
+
+test("axe (region) : le bandeau DÉMO est un repère <aside> titré par sa pastille, plus du contenu hors repère", async () => {
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.match(html, /<aside class="bandeau-demo" aria-labelledby="t-demo-pastille">/);
+  assert.doesNotMatch(html, /<div class="bandeau-demo"/);
 });

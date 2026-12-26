@@ -702,6 +702,7 @@ export class PageView {
         this.formModifie = false;
         this.majNoteModifie();
         const note = this.$("note-exemple");
+        this.exempleNote = id;
         note.textContent = MOTS[app.lang].note_exemple(this.$(id).textContent);
         note.hidden = false;
         this.$("bouton-verifier")?.focus?.({ preventScroll: true });
@@ -880,6 +881,14 @@ export class PageView {
     this.$("bouton-fr")?.setAttribute("aria-pressed", String(L === "fr"));
     this.$("bouton-en")?.setAttribute("aria-pressed", String(L === "en"));
     if (this.app) { this.majCompteurs?.(); this.majNoteModifie?.(); }
+    this.majNoteExemple(L);
+  }
+
+  /** La note « Exemple … chargé » suit la langue (elle restait en français en anglais). */
+  majNoteExemple(L) {
+    const note = this.$("note-exemple");
+    const ex = this.exempleNote && this.$(this.exempleNote);
+    if (note && !note.hidden && ex) note.textContent = MOTS[L].note_exemple(ex.textContent);
   }
 
   construireFormulaire() {
@@ -969,7 +978,12 @@ export class PageView {
     if (ok) {
       const res = await app.sceller();
       if (!res.ok) this.$("etat-sceau").textContent = res.reason;
-      if (app.recu) this.sons.jouer("scelle");
+      if (app.recu) {
+        this.sons.jouer("scelle");
+        // Le bouton « Sceller » est désactivé : le focus passe au reçu au lieu de tomber sur la page.
+        const recu = this.$("recu");
+        if (recu && !recu.hidden && (this.doc.activeElement === this.doc.body || this.doc.activeElement?.disabled)) recu.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -1042,7 +1056,24 @@ export class PageView {
         globalThis.queueMicrotask(() => { this.ancrePrevue = false; this.garderAncre(ancre); });
       }
     }
+    // rendre() reconstruit les cartes des partenaires : le focus clavier y est gardé
+    // (par la clé de la carte), et revient sur la carte après sa carte d'accord.
+    const actif = this.doc.activeElement;
+    const surCorps = !actif || actif === this.doc.body;
+    const cle = actif?.closest?.("[data-focus-cle]")?.dataset.focusCle || (surCorps ? this.focusRetour : null);
     this.rendreTout(app);
+    if (cle && (surCorps || !actif.isConnected || actif.disabled)) {
+      this.focusRetour = null;
+      this.remettreFocus(cle);
+    }
+  }
+
+  /** Focus sur le bouton de la carte s'il est actif, sinon sur la carte elle-même. */
+  remettreFocus(cle) {
+    const carte = this.doc.querySelector(`[data-focus-cle="${cle}"]`);
+    if (!carte) return;
+    const b = carte.querySelector("button:not([disabled])");
+    (b || carte).focus({ preventScroll: true });
   }
 
   /**
@@ -1180,6 +1211,8 @@ export class PageView {
       if (!etat.bloque) this.tamponsVus.delete(p.id);
       const card = el("article", `partenaire${etat.bloque ? " bloque" : etat.alerte || dom ? " alerte" : ""} p-${etat.statut}${attend ? " attend" : ""}${enCours ? " en-cours" : ""}`);
       card.id = `p-carte-${p.id}`;
+      card.dataset.focusCle = `partenaire-${p.id}`;
+      card.tabIndex = -1;
       card.setAttribute("aria-labelledby", `p-titre-${p.id}`);
       const tete = el("div", "partenaire-tete");
       const h = el("h3", "", L === "en" ? p.libelle_en : p.libelle);
@@ -1212,6 +1245,9 @@ export class PageView {
       if (dom) b.setAttribute("aria-describedby", `p-note-${p.id}`);
       b.addEventListener("click", async (e) => {
         this.sons.geste(e);
+        // Le bouton est reconstruit pendant la carte d'accord : à sa fermeture, le focus
+        // revient sur cette carte au lieu de tomber sur la page.
+        this.focusRetour = `partenaire-${p.id}`;
         const avant = app.partenaires[p.id]?.bloque;
         await app.consulterPartenaire(p.id);
         // Le coup de tampon accompagne le tampon BLOQUÉ qui tombe sur la carte.
