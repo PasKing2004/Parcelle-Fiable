@@ -14,6 +14,9 @@
 export const CLE_STOCKAGE = "pf-son";
 export const DELAI_GESTE_MS = 10000;
 export const VOLUME = 0.5; // gain général (chaque signal reste lui-même très bas)
+// Les partitions sont écrites à l'échelle « studio » ; un haut-parleur de téléphone en rend
+// une petite part : AMPLI les ramène à un niveau audible, un limiteur évite toute saturation.
+export const AMPLI = 9;
 
 /**
  * Les signaux : durée (s), vibration (ms) et partition. Une partition est une liste de
@@ -29,12 +32,14 @@ export const SIGNAUX = {
   orange: { duree: 0.38, vibre: null, notes: [{ t: 0, f: 587.33, d: 0.16, g: 0.04, type: "triangle" }, { t: 0.19, f: 587.33, d: 0.17, g: 0.04, type: "triangle" }] },
   // ROUGE : une alerte grave et courte, deux pas qui descendent.
   rouge: { duree: 0.4, vibre: [40], notes: [{ t: 0, f: 330, f2: 300, d: 0.17, g: 0.06, type: "triangle" }, { t: 0.19, f: 247, f2: 220, d: 0.2, g: 0.06, type: "triangle" }] },
+  // Un appui sur un bouton : un petit clic de papier, très court.
+  clic: { duree: 0.035, vibre: null, notes: [{ bruit: true, t: 0, d: 0.03, g: 0.035, filtre: 3200 }, { t: 0, f: 1600, d: 0.025, g: 0.012, type: "sine" }] },
   // Accord donné : un tic d'encre.
   accord: { duree: 0.05, vibre: null, notes: [{ t: 0, f: 1800, d: 0.03, g: 0.025, type: "sine" }, { bruit: true, t: 0, d: 0.025, g: 0.03, filtre: 4000 }] },
   // BLOQUÉ : un coup de tampon sourd.
-  bloque: { duree: 0.26, vibre: [25, 40, 25], notes: [{ t: 0, f: 150, f2: 55, d: 0.2, g: 0.11, type: "sine" }, { bruit: true, t: 0, d: 0.09, g: 0.07, filtre: 700 }] },
+  bloque: { duree: 0.26, vibre: [25, 40, 25], notes: [{ t: 0, f: 150, f2: 55, d: 0.2, g: 0.11, type: "sine" }, { t: 0, f: 420, f2: 200, d: 0.14, g: 0.05, type: "triangle" }, { bruit: true, t: 0, d: 0.09, g: 0.07, filtre: 1400 }] },
   // Dossier scellé : le sceau appuyé, puis une petite cloche.
-  scelle: { duree: 0.6, vibre: [15], notes: [{ t: 0, f: 130, f2: 60, d: 0.16, g: 0.08, type: "sine" }, { bruit: true, t: 0, d: 0.07, g: 0.05, filtre: 600 }, { t: 0.13, f: 1318.5, d: 0.45, g: 0.03, type: "sine" }, { t: 0.13, f: 2637, d: 0.3, g: 0.008, type: "sine" }] },
+  scelle: { duree: 0.6, vibre: [15], notes: [{ t: 0, f: 130, f2: 60, d: 0.16, g: 0.08, type: "sine" }, { t: 0, f: 360, f2: 180, d: 0.12, g: 0.04, type: "triangle" }, { bruit: true, t: 0, d: 0.07, g: 0.05, filtre: 600 }, { t: 0.13, f: 1318.5, d: 0.45, g: 0.03, type: "sine" }, { t: 0.13, f: 2637, d: 0.3, g: 0.008, type: "sine" }] },
 };
 
 /** La durée réelle d'une partition (fin de la dernière note), en secondes. */
@@ -114,8 +119,17 @@ export class Sons {
     try {
       const t0 = ctx.currentTime + 0.01;
       const sortie = ctx.createGain();
-      sortie.gain.value = VOLUME;
-      sortie.connect(ctx.destination);
+      sortie.gain.value = VOLUME * AMPLI;
+      if (!this.limiteur && ctx.createDynamicsCompressor) {
+        this.limiteur = ctx.createDynamicsCompressor();
+        this.limiteur.threshold.value = -10;
+        this.limiteur.knee.value = 6;
+        this.limiteur.ratio.value = 12;
+        this.limiteur.attack.value = 0.002;
+        this.limiteur.release.value = 0.12;
+        this.limiteur.connect(ctx.destination);
+      }
+      sortie.connect(this.limiteur || ctx.destination);
       for (const n of s.notes) (n.bruit ? this.bruit : this.note).call(this, ctx, sortie, t0, n);
     } catch { /* le son est facultatif */ }
     return true;

@@ -910,6 +910,9 @@ test("sons : sept signaux courts, jamais sans geste réel, bouton mémorisé, pa
     for (const n of sig.notes) assert.ok(n.g <= 0.12, `${nom} : volume bas`);
   }
   assert.ok(S.VOLUME <= 0.5);
+  // Audible sur un haut-parleur de téléphone (26/12, retour PasKing « je n'entends rien »), sous un limiteur.
+  assert.ok(S.AMPLI >= 6 && S.AMPLI <= 12);
+  assert.ok(S.SIGNAUX.clic && S.dureePartition(S.SIGNAUX.clic.notes) <= 0.1);
   let t = 1000;
   const vibrations = [];
   const sons = [];

@@ -613,6 +613,17 @@ export class PageView {
     const form = this.$("form-papier");
     // « Vérifier » au doigt ou à la touche Entrée : un geste réel, qui autorise le son.
     this.$("bouton-verifier")?.addEventListener("click", (e) => this.sons.geste(e));
+    // Tout appui réel sur la page ouvre le son (le contexte audio naît pendant le geste,
+    // ce qu'exige Chrome sur Android) ; un bouton répond par un petit clic de papier.
+    const docGeste = (e) => this.sons.geste(e);
+    this.doc.addEventListener("pointerdown", docGeste, true);
+    this.doc.addEventListener("keydown", docGeste, true);
+    this.doc.addEventListener("click", (e) => {
+      const b = e.target?.closest?.("button, [role=option], [role=combobox], summary, a.bouton");
+      if (!b || !e.isTrusted || b.disabled) return;
+      if (b.id === "bouton-verifier" || b.id === "bouton-son") return;
+      this.sons.jouer("clic");
+    }, true);
     form.addEventListener("keydown", (e) => { if (e.key === "Enter") this.sons.geste(e); });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
