@@ -167,6 +167,7 @@ export function compteEn(n = 0, couleur) {
 // Petits textes dynamiques.
 export const MOTS = {
   fr: {
+    son_nom: "Son et vibration", son_couper: "Couper le son et la vibration", son_activer: "Activer le son et la vibration",
     titre_onglet: "Parcelle Fiable — vérifiez un papier de terrain avant de payer (Mali) · DÉMO",
     conversation: "Conversation avec le conseiller",
     verdict: { ROUGE: "ROUGE — ne payez pas", ORANGE: "ORANGE — vérifiez d'abord", VERT: "VERT — forme correcte, vérifiez quand même" },
@@ -256,6 +257,7 @@ export const MOTS = {
     garde_bloque: "Ce texte tentait de dicter le verdict ou de faire payer ailleurs. Il n'a rien changé, sauf le feu : ROUGE.",
   },
   en: {
+    son_nom: "Sound and vibration", son_couper: "Turn sound and vibration off", son_activer: "Turn sound and vibration on",
     titre_onglet: "Parcelle Fiable — check a land paper before you pay (Mali) · DEMO",
     conversation: "Conversation with the adviser",
     verdict: { ROUGE: "RED — do not pay", ORANGE: "ORANGE — check first", VERT: "GREEN — correct form, still check" },

@@ -15,6 +15,8 @@ import { empreinteTf, sha256Hex } from "./empreinte.js";
 import { PARTENAIRES, SITE_PRINCIPAL } from "./partners.config.js";
 import { PartnerClient } from "./partner-client.js";
 import { TEXTES, MOTS } from "./i18n.js";
+import { ListeSelect } from "./liste-select.js";
+import { Sons } from "./sons.js";
 import { ENUMS, BOOLEENS, NOMBRES, LIBELLES, VALEURS, GROUPES, EXEMPLES, TOUS_LES_CHAMPS, AIDES, CHAMPS_CLES } from "./fields.js";
 
 const RULESET = getRuleset();
@@ -596,18 +598,35 @@ export class PageView {
     this.$ = (id) => doc.getElementById(id);
     this.formModifie = false;
     this.derniereVersionAnimee = 0;
+    // L'identité sonore (js/sons.js) : jamais sans un geste réel de la personne.
+    this.sons = new Sons({ win: doc.defaultView || globalThis });
+    this.tamponsVus = new Set(); // partenaires dont le tampon BLOQUÉ est déjà tombé
+    this.etapesCochees = new Set();
   }
 
   monter(app) {
     this.app = app;
     this.construireFormulaire();
+    // Les listes au style du site ; le <select> natif caché reste la source de vérité.
+    if (typeof this.doc.defaultView?.HTMLSelectElement === "function") this.listes = ListeSelect.enrichirTout(this.$("form-papier"));
     this.appliquerTextes();
     const form = this.$("form-papier");
+    // « Vérifier » au doigt ou à la touche Entrée : un geste réel, qui autorise le son.
+    this.$("bouton-verifier")?.addEventListener("click", (e) => this.sons.geste(e));
+    form.addEventListener("keydown", (e) => { if (e.key === "Enter") this.sons.geste(e); });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       this.cacherNote("note-exemple");
       const res = app.verifier(this.lireFormulaire());
-      if (res && res.ok) this.montrerResultat();
+      if (res && res.ok) {
+        this.sons.jouer("verifier");
+        this.montrerResultat();
+      }
+    });
+    this.$("bouton-son")?.addEventListener("click", (e) => {
+      const actif = this.sons.setActif(!this.sons.actif);
+      this.majBoutonSon();
+      if (actif) { this.sons.geste(e); this.sons.jouer("accord"); }
     });
     // Un changement après la vérification : le dire, plutôt que laisser un vieux résultat passer pour neuf.
     const changement = (e) => {
@@ -639,7 +658,7 @@ export class PageView {
       });
     }
     this.$("titre-prive").addEventListener("input", (e) => app.setTitrePrive(e.target.value));
-    this.$("bouton-sceller").addEventListener("click", () => this.scellerDepuisPage());
+    this.$("bouton-sceller").addEventListener("click", (e) => { this.sons.geste(e); this.scellerDepuisPage(); });
     this.$("bouton-nouveau").addEventListener("click", () => {
       const titre = this.$("titre-prive");
       form.reset();
@@ -699,8 +718,9 @@ export class PageView {
     void bloc.offsetWidth; // relance l'animation
     bloc.classList.add("apparait");
     const reduit = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    // Une courte vibration pour un feu rouge, si le téléphone le permet (facultatif).
-    if (!reduit && this.app.resultat()?.verdict === "ROUGE") { try { globalThis.navigator?.vibrate?.(30); } catch { /* sans effet */ } }
+    // Le signal du verdict tombe avec le feu qui s'allume (vibration courte pour ROUGE).
+    const signal = { ROUGE: "rouge", ORANGE: "orange", VERT: "vert" }[this.app.resultat()?.verdict];
+    if (signal) globalThis.setTimeout?.(() => this.sons.jouer(signal), reduit ? 0 : 160);
     (this.$("resultat") || bloc).scrollIntoView?.({ behavior: reduit ? "auto" : "smooth", block: "start" });
     feu.focus?.({ preventScroll: true });
   }
@@ -735,11 +755,28 @@ export class PageView {
     }
   }
 
+  /** Le bouton 🔊/🔇 : état, icône et nom dans la langue de la page. */
+  majBoutonSon() {
+    const b = this.$("bouton-son");
+    if (!b) return;
+    const M = MOTS[this.app?.lang || "fr"];
+    b.setAttribute("aria-pressed", String(this.sons.actif));
+    // L'icône 🔊 / 🔇 est dessinée en SVG (visible même sans police d'émojis) ; le CSS
+    // montre l'une ou l'autre selon aria-pressed.
+    const nom = b.querySelector(".son-nom");
+    if (nom) nom.textContent = M.son_nom;
+    b.title = this.sons.actif ? M.son_couper : M.son_activer;
+  }
+
   majEtapes(app) {
     const faits = etatsEtapes(app);
     const M = MOTS[app.lang];
     for (const a of this.liensEtapes || []) {
       const fait = Boolean(faits[a.dataset.etape]);
+      // La coche s'imprime (petit rebond) au moment où l'étape devient faite.
+      const nouveau = fait && !this.etapesCochees.has(a.dataset.etape);
+      if (fait) this.etapesCochees.add(a.dataset.etape); else this.etapesCochees.delete(a.dataset.etape);
+      a.classList.toggle("vient-coche", nouveau || (fait && a.classList.contains("vient-coche")));
       a.classList.toggle("fait", fait);
       // Pour les lecteurs d'écran : « Papier, fait ».
       let sr = a.querySelector(".sr-etat");
@@ -782,6 +819,7 @@ export class PageView {
     }
     const titre = this.$("titre-prive");
     if (titre) titre.placeholder = LIBELLES[L].vide;
+    this.majBoutonSon();
     this.$("barre-etapes")?.setAttribute("aria-label", L === "en" ? "Steps" : "Étapes");
     this.$("bouton-fr")?.setAttribute("aria-pressed", String(L === "fr"));
     this.$("bouton-en")?.setAttribute("aria-pressed", String(L === "en"));
@@ -865,7 +903,10 @@ export class PageView {
     if (!check.ok) { this.$("etat-sceau").textContent = check.reason; return; }
     const M = MOTS[app.lang];
     const ok = await ouvrirDialogue(this.doc, { titre: M.sceller_titre, phrase: M.sceller_phrase, alerte: check.avertissement, details: check.details, oui: M.sceller_oui, non: M.sceller_non });
-    if (ok) await app.sceller();
+    if (ok) {
+      await app.sceller();
+      if (app.recu) this.sons.jouer("scelle");
+    }
   }
 
   async copierEmpreinte() {
@@ -930,6 +971,7 @@ export class PageView {
       this.$("resume-constats").textContent = r.findings.length ? M.resume(n) : M.aucun_constat;
       const liste = this.$("constats");
       liste.replaceChildren();
+      if (!r.findings.some((f) => f.rule === "PS-SEC-01")) this.tamponsVus.delete("constat");
       for (const f of r.findings) {
         const sev = String(f.severity).toLowerCase();
         const bloque = f.rule === "PS-SEC-01";
@@ -942,7 +984,11 @@ export class PageView {
         const ia = f.rule === "PS-IA-01";
         tete.append(el("span", `origine ${ia ? "origine-ia" : "origine-code"}`, ia ? M.par_ia : M.par_code));
         sum.append(tete, el("strong", "constat-titre", f.title));
-        if (bloque) sum.append(el("span", "tampon", M.tampon));
+        if (bloque) {
+          const tombe = !this.tamponsVus.has("constat");
+          this.tamponsVus.add("constat");
+          sum.append(el("span", `tampon${tombe ? " tombe" : ""}`, M.tampon));
+        }
         const src = el("p", "source");
         // Ponctuation de la langue : « Article : … » en français, "Article: …" en anglais.
         src.append(`${M.article}${L === "en" ? ":" : " :"} ${f.article || "—"}`);
@@ -1020,6 +1066,7 @@ export class PageView {
       const enCours = Boolean(etat.enCours);
       // Domaines sans titre (ou sans numéro) : rien à consulter, et la carte le dit d'emblée.
       const dom = p.id === "domaines" && !app.recu ? app.etatDomaines() : null;
+      if (!etat.bloque) this.tamponsVus.delete(p.id);
       const card = el("article", `partenaire${etat.bloque ? " bloque" : etat.alerte || dom ? " alerte" : ""} p-${etat.statut}${attend ? " attend" : ""}${enCours ? " en-cours" : ""}`);
       card.setAttribute("aria-labelledby", `p-titre-${p.id}`);
       const tete = el("div", "partenaire-tete");
@@ -1051,7 +1098,13 @@ export class PageView {
       b.type = "button";
       b.disabled = Boolean(app.recu) || attend || enCours || Boolean(dom);
       if (dom) b.setAttribute("aria-describedby", `p-note-${p.id}`);
-      b.addEventListener("click", () => app.consulterPartenaire(p.id));
+      b.addEventListener("click", async (e) => {
+        this.sons.geste(e);
+        const avant = app.partenaires[p.id]?.bloque;
+        await app.consulterPartenaire(p.id);
+        // Le coup de tampon accompagne le tampon BLOQUÉ qui tombe sur la carte.
+        if (!avant && app.partenaires[p.id]?.bloque) this.sons.jouer("bloque");
+      });
       card.append(tete, role, meta);
       if (dom) {
         const note = el("p", "reponse reponse-alerte", dom.raison === "sans_titre" ? M.domaines_court_sans_titre : M.domaines_court_sans_numero);
@@ -1063,7 +1116,10 @@ export class PageView {
         if (etat.bloque) {
           const rep = el("div", "reponse reponse-bloquee");
           const bandeau = el("div", "bloque-tete");
-          bandeau.append(el("span", "tampon", M.tampon), el("p", "reponse-lab", M.contenu_ignore));
+          // Le tampon tombe (avec rebond) une seule fois ; ensuite il reste posé.
+          const tombe = !this.tamponsVus.has(p.id);
+          this.tamponsVus.add(p.id);
+          bandeau.append(el("span", `tampon${tombe ? " tombe" : ""}`, M.tampon), el("p", "reponse-lab", M.contenu_ignore));
           const recu = el("p", "texte-recu");
           recu.append(el("span", "texte-recu-lab", M.texte_bloque + " "), el("s", "barre", `${redactTitreNumbers(etat.texte).slice(0, 160)}…`));
           rep.append(bandeau, recu, el("p", "garde", M.garde_bloque));
@@ -1239,7 +1295,12 @@ export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}
     const bOui = doc.createElement("button");
     bOui.className = "principal";
     bOui.textContent = oui;
-    bOui.addEventListener("click", () => dialog.close("confirm"));
+    bOui.addEventListener("click", (e) => {
+      // Un accord donné au doigt : un tic d'encre (et le geste autorise le son qui suit).
+      const sons = App.page?.dom?.sons;
+      if (sons?.geste(e) && classe.includes("carte-accord")) sons.jouer("accord");
+      dialog.close("confirm");
+    });
     const bNon = doc.createElement("button");
     bNon.className = "assistant-decline secondaire";
     bNon.textContent = non;

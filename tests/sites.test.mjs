@@ -777,3 +777,198 @@ test("audit2 2 : « Article: » avec la ponctuation anglaise en mode EN", async 
   const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
   assert.match(appJs, /\$\{M\.article\}\$\{L === "en" \? ":" : " :"\}/);
 });
+
+// ——— Listes personnalisées et identité sonore (26/12) ———
+
+/** Un DOM minuscule, juste ce que js/liste-select.js utilise (les tests tournent sans navigateur). */
+function fauxDom() {
+  const ecouteurs = new WeakMap();
+  const on = (cible, type, f) => { if (!ecouteurs.has(cible)) ecouteurs.set(cible, {}); (ecouteurs.get(cible)[type] ||= []).push(f); };
+  const emettre = (cible, ev) => {
+    ev.target ||= cible;
+    for (let c = cible; c; c = c.parentNode) for (const f of ecouteurs.get(c)?.[ev.type] || []) f(ev);
+    if (!cible.parentNode && cible !== doc) for (const f of ecouteurs.get(doc)?.[ev.type] || []) f(ev);
+  };
+  class El {
+    constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attrs = {}; this.dataset = {}; this.hidden = false; this.id = ""; this.className = ""; this._texte = ""; this.ownerDocument = doc; }
+    get classList() { const el = this; const set = () => new Set(el.className.split(/\s+/).filter(Boolean)); const ecrire = (s) => { el.className = [...s].join(" "); }; return { add: (...c) => { const s = set(); c.forEach((x) => s.add(x)); ecrire(s); }, remove: (...c) => { const s = set(); c.forEach((x) => s.delete(x)); ecrire(s); }, toggle: (c, v) => { const s = set(); const oui = v ?? !s.has(c); if (oui) s.add(c); else s.delete(c); ecrire(s); return oui; }, contains: (c) => set().has(c) }; }
+    setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k] ?? null; } removeAttribute(k) { delete this.attrs[k]; } hasAttribute(k) { return k in this.attrs; }
+    append(...cs) { for (const c of cs) { c.parentNode?.children.splice(c.parentNode.children.indexOf(c), 1); c.parentNode = this; this.children.push(c); } }
+    before(n) { const p = this.parentNode; n.parentNode?.children.splice(n.parentNode.children.indexOf(n), 1); n.parentNode = p; p.children.splice(p.children.indexOf(this), 0, n); }
+    remove() { this.parentNode?.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; }
+    contains(n) { for (let c = n; c; c = c.parentNode) if (c === this) return true; return false; }
+    closest(sel) { for (let c = this; c && c !== doc; c = c.parentNode) { if (sel === "[role=option]" && c.attrs?.role === "option") return c; if (sel.startsWith(".") && c.classList?.contains(sel.slice(1))) return c; } return null; }
+    get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join("") : this._texte; } set textContent(v) { this.children = []; this._texte = String(v); }
+    addEventListener(t, f) { on(this, t, f); } dispatchEvent(ev) { emettre(this, ev); return true; }
+    focus() { doc.activeElement = this; }
+  }
+  class Option extends El { constructor(v, t) { super("option"); this.value = v; this._texte = t; } }
+  class Select extends El {
+    constructor() { super("select"); this.options = []; this._i = 0; this.form = null; this.disabled = false; }
+    get selectedIndex() { return this._i; } set selectedIndex(i) { this._i = i; }
+    get value() { return this.options[this._i]?.value ?? ""; } set value(v) { this._i = this.options.findIndex((o) => o.value === v); }
+  }
+  class Ev { constructor(type, o = {}) { this.type = type; Object.assign(this, o); this.defaultPrevented = false; } preventDefault() { this.defaultPrevented = true; } }
+  const win = { Event: Ev, setTimeout: (f) => { f(); return 0; }, clearTimeout() {}, innerHeight: 800 };
+  const doc = { defaultView: win, createElement: (t) => new El(t), addEventListener: (t, f) => on(doc, t, f), dispatchEvent: (ev) => emettre(doc, ev) };
+  return { doc, El, Option, Select, Ev };
+}
+
+test("listes : combobox WAI-ARIA, clavier complet, <select> natif tenu à jour avec « change »", async () => {
+  const { ListeSelect } = await import(url(path.join(SITE, "js/liste-select.js")));
+  const { doc, El, Option, Select, Ev } = fauxDom();
+  const champ = new El("div"); champ.className = "champ vide";
+  const lab = new El("label"); lab.id = "lab-type";
+  const sel = new Select(); sel.id = "f-type"; sel.setAttribute("aria-describedby", "aide-type");
+  sel.options = [new Option("", "Je ne sais pas"), new Option("titre_foncier", "Titre foncier"), new Option("permis_occuper", "Permis d'occuper"), new Option("lettre_attribution", "Lettre d'attribution")];
+  champ.append(lab, sel);
+  let changes = 0, inputs = 0;
+  sel.addEventListener("change", () => changes++);
+  sel.addEventListener("input", () => inputs++);
+  const L = new ListeSelect(sel, { libelle: lab });
+  const cb = L.cb, lb = L.lb;
+  // Rôles et attributs du motif « select-only combobox ».
+  assert.equal(cb.getAttribute("role"), "combobox");
+  assert.equal(cb.tabIndex, 0);
+  assert.equal(cb.getAttribute("aria-expanded"), "false");
+  assert.equal(cb.getAttribute("aria-controls"), lb.id);
+  assert.equal(cb.getAttribute("aria-labelledby"), "lab-type");
+  assert.equal(cb.getAttribute("aria-describedby"), "aide-type");
+  assert.equal(lb.getAttribute("role"), "listbox");
+  assert.equal(lb.children.length, 4);
+  assert.ok(lb.children.every((li) => li.getAttribute("role") === "option"));
+  assert.equal(sel.getAttribute("aria-hidden"), "true", "le <select> caché ne double pas le champ");
+  assert.equal(sel.tabIndex, -1);
+  assert.equal(L.valeur.textContent, "Je ne sais pas");
+  const touche = (key, o = {}) => cb.dispatchEvent(new Ev("keydown", { key, ...o }));
+  // Flèche bas : ouvre sur l'option choisie ; flèche bas : option suivante ; Entrée : choisit.
+  touche("ArrowDown");
+  assert.equal(cb.getAttribute("aria-expanded"), "true");
+  assert.equal(lb.hidden, false);
+  assert.equal(cb.getAttribute("aria-activedescendant"), lb.children[0].id);
+  touche("ArrowDown");
+  assert.equal(cb.getAttribute("aria-activedescendant"), lb.children[1].id);
+  touche("Enter");
+  assert.equal(sel.value, "titre_foncier");
+  assert.equal(changes, 1); assert.equal(inputs, 1);
+  assert.equal(cb.getAttribute("aria-expanded"), "false");
+  assert.equal(cb.getAttribute("aria-activedescendant"), null);
+  assert.equal(lb.children[1].getAttribute("aria-selected"), "true");
+  assert.equal(L.valeur.textContent, "Titre foncier");
+  assert.ok(!champ.classList.contains("vide"));
+  // Échap : ferme sans rien changer. Fin / Début.
+  touche("ArrowDown"); touche("End");
+  assert.equal(cb.getAttribute("aria-activedescendant"), lb.children[3].id);
+  touche("Escape");
+  assert.equal(sel.value, "titre_foncier"); assert.equal(changes, 1);
+  touche("Home");
+  assert.equal(cb.getAttribute("aria-activedescendant"), lb.children[0].id);
+  touche("Escape");
+  // Saisie d'une lettre : va à « Permis d'occuper » ; Espace choisit.
+  touche("p");
+  assert.equal(cb.getAttribute("aria-activedescendant"), lb.children[2].id);
+  touche(" ");
+  assert.equal(sel.value, "permis_occuper"); assert.equal(changes, 2);
+  // Pas de « change » si le même choix est refait.
+  touche("Enter"); touche("Enter");
+  assert.equal(changes, 2);
+  // Le code écrit le <select> (exemple, IA, remise à zéro) : la liste suit.
+  sel.value = "lettre_attribution";
+  assert.equal(L.valeur.textContent, "Lettre d'attribution");
+  sel.value = "";
+  assert.ok(cb.classList.contains("liste-vide"));
+  assert.ok(champ.classList.contains("vide"));
+  // Langue : le texte des options change → la liste se redessine.
+  sel.options[0]._texte = "I don't know"; L.maj();
+  assert.equal(L.valeur.textContent, "I don't know");
+  assert.equal(lb.children[0].textContent, "I don't know");
+  // Clic : ouvre ; clic sur une option : choisit ; clic dehors : ferme sans changer.
+  cb.dispatchEvent(new Ev("click"));
+  assert.equal(cb.getAttribute("aria-expanded"), "true");
+  lb.dispatchEvent(new Ev("click", { target: lb.children[1] }));
+  assert.equal(sel.value, "titre_foncier");
+  cb.dispatchEvent(new Ev("click"));
+  doc.dispatchEvent(new Ev("pointerdown", { target: new El("div") }));
+  assert.equal(cb.getAttribute("aria-expanded"), "false");
+  assert.equal(sel.value, "titre_foncier");
+  // Feuille de style : options ≥ 44 px, animation coupée si le mouvement est réduit.
+  const css = await readFile(path.join(SITE, "styles.css"), "utf8");
+  assert.match(css, /\.liste-options \[role="option"\] {[^}]*min-height: 46px/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.liste-options \{ animation: none; \}|\.liste-options \{ animation: none; \}|, \.liste-options \{ animation: none; \}/);
+  // La page n'habille que dans un vrai navigateur ; le formulaire garde ses <select>.
+  const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(appJs, /ListeSelect\.enrichirTout\(this\.\$\("form-papier"\)\)/);
+  assert.match(appJs, /input = d\.createElement\("select"\)/);
+});
+
+test("sons : sept signaux courts, jamais sans geste réel, bouton mémorisé, pas de vibration si mouvement réduit", async () => {
+  const S = await import(url(path.join(SITE, "js/sons.js")));
+  for (const nom of ["verifier", "vert", "orange", "rouge", "accord", "bloque", "scelle"]) {
+    const sig = S.SIGNAUX[nom];
+    assert.ok(sig, nom);
+    assert.ok(S.dureePartition(sig.notes) <= 0.6, `${nom} ≤ 0,6 s`);
+    for (const n of sig.notes) assert.ok(n.g <= 0.12, `${nom} : volume bas`);
+  }
+  assert.ok(S.VOLUME <= 0.5);
+  let t = 1000;
+  const vibrations = [];
+  const sons = [];
+  let reduit = false;
+  class FauxContexte {
+    constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = "running"; this.destination = {}; }
+    noeud() { return { connect: (x) => x, gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start: () => sons.push("start"), stop() {} }; }
+    createGain() { return this.noeud(); } createOscillator() { return this.noeud(); } createBiquadFilter() { return this.noeud(); } createBufferSource() { return this.noeud(); }
+    createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
+  }
+  const memoire = {};
+  const win = {
+    performance: { now: () => t }, AudioContext: FauxContexte,
+    navigator: { vibrate: (v) => vibrations.push(v) },
+    matchMedia: () => ({ matches: reduit }),
+    localStorage: { getItem: (k) => memoire[k] ?? null, setItem: (k, v) => { memoire[k] = v; } },
+  };
+  const s = new S.Sons({ win });
+  assert.equal(s.actif, true, "son actif par défaut");
+  // Sans geste (verdict venu du conseiller IA ou d'un outil automatique) : rien.
+  assert.equal(s.jouer("rouge"), false);
+  assert.equal(s.ctx, null, "aucun contexte audio créé sans geste");
+  // Un clic fabriqué par un script ne compte pas.
+  assert.equal(s.geste({ isTrusted: false }), false);
+  assert.equal(s.jouer("rouge"), false);
+  // Un vrai clic : le son et la vibration courte du ROUGE.
+  assert.equal(s.geste({ isTrusted: true }), true);
+  assert.equal(s.jouer("rouge"), true);
+  assert.ok(sons.length > 0);
+  assert.deepEqual(vibrations, [[40]]);
+  // Mouvement réduit : le son reste, pas de vibration.
+  reduit = true;
+  assert.equal(s.jouer("bloque"), true);
+  assert.equal(vibrations.length, 1);
+  // Plus de 10 s après le geste : muet.
+  t += S.DELAI_GESTE_MS + 1;
+  assert.equal(s.jouer("scelle"), false);
+  // Bouton 🔇 : mémorisé dans ce navigateur.
+  s.geste({ isTrusted: true });
+  s.setActif(false);
+  assert.equal(memoire[S.CLE_STOCKAGE], "off");
+  assert.equal(s.jouer("vert"), false);
+  assert.equal(new S.Sons({ win }).actif, false, "le choix revient à la visite suivante");
+  // La page : bouton ≥ 44 px avec aria-pressed, bilingue ; sons liés aux gestes de la page seulement.
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.match(html, /<button type="button" id="bouton-son" class="bouton-son" aria-pressed="true"/);
+  const css = await readFile(path.join(SITE, "styles.css"), "utf8");
+  assert.match(css, /\.bouton-son \{ width: 44px; height: 44px;/);
+  const { MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  assert.ok(MOTS.fr.son_nom && MOTS.en.son_nom && MOTS.en.son_couper && MOTS.fr.son_activer);
+  const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(appJs, /addEventListener\("click", \(e\) => this\.sons\.geste\(e\)\)/);
+  assert.match(appJs, /if \(!avant && app\.partenaires\[p\.id\]\?\.bloque\) this\.sons\.jouer\("bloque"\)/);
+  assert.match(appJs, /if \(app\.recu\) this\.sons\.jouer\("scelle"\)/);
+  // Le conseiller IA et les actions du site ne déclenchent jamais de son.
+  for (const f of ["site-actions.js", "site.js"]) assert.ok(!/sons\.jouer|Sons\(/.test(await readFile(path.join(SITE, f), "utf8")), f);
+  // Les animations qui racontent la même chose ; coupées si le mouvement est réduit.
+  assert.match(css, /\.tampon\.tombe \{ animation: tampon/);
+  assert.match(css, /nav\.etapes a\.vient-coche \.num \{ animation: coche-num/);
+  assert.match(css, /@keyframes cachet \{ 0% \{ transform: scale\(1\.5\)/);
+  assert.match(css, /\.tampon, \.tampon\.tombe, \.cachet,[^}]*\{ animation: none; \}/);
+});
