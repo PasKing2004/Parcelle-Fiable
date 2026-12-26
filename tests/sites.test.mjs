@@ -901,15 +901,35 @@ test("listes : combobox WAI-ARIA, clavier complet, <select> natif tenu à jour a
   assert.match(appJs, /input = d\.createElement\("select"\)/);
 });
 
-test("sons : sept signaux courts, jamais sans geste réel, bouton mémorisé, pas de vibration si mouvement réduit", async () => {
+test("sons : huit signaux maliens courts (balafon, kora, djembé, tampon), jamais sans geste réel, bouton mémorisé, pas de vibration si mouvement réduit", async () => {
   const S = await import(url(path.join(SITE, "js/sons.js")));
-  for (const nom of ["verifier", "vert", "orange", "rouge", "accord", "bloque", "scelle"]) {
+  const instruments = new Set(["lame", "grain", "kora", "tom", "slap", "tampon"]);
+  const pentatonique = new Set(Object.values(S.GAMME));
+  for (const nom of ["clic", "verifier", "vert", "orange", "rouge", "accord", "bloque", "scelle"]) {
     const sig = S.SIGNAUX[nom];
     assert.ok(sig, nom);
     assert.ok(S.dureePartition(sig.notes) <= 0.6, `${nom} ≤ 0,6 s`);
-    for (const n of sig.notes) assert.ok(n.g <= 0.12, `${nom} : volume bas`);
+    for (const n of sig.notes) {
+      assert.ok(n.g > 0 && n.g <= 0.12, `${nom} : volume borné`);
+      assert.ok(instruments.has(n.k), `${nom} : instrument ${n.k}`);
+      // Balafon et kora jouent sur la gamme pentatonique Do Ré Mi Sol La.
+      if (n.k === "lame" || n.k === "kora") assert.ok(pentatonique.has(n.f), `${nom} : ${n.f} Hz hors gamme`);
+    }
   }
+  const lames = (nom) => S.SIGNAUX[nom].notes.filter((n) => n.k === "lame").map((n) => n.f);
+  const [v1, v2, v3] = lames("vert");
+  assert.ok(v1 < v2 && v2 < v3, "VERT monte");
+  const [r1, r2, r3] = lames("rouge");
+  assert.ok(r1 > r2 && r2 > r3, "ROUGE descend");
+  assert.ok(S.SIGNAUX.rouge.notes.some((n) => n.k === "tom"), "ROUGE : basse de djembé");
+  assert.equal(new Set(lames("orange")).size, 1, "ORANGE : deux lames égales");
+  assert.deepEqual(S.SIGNAUX.bloque.notes.map((n) => n.k), ["tampon", "slap"]);
+  assert.deepEqual(S.SIGNAUX.scelle.notes.map((n) => n.k), ["tampon", "kora", "kora", "kora"]);
   assert.ok(S.VOLUME <= 0.5);
+  // Plafond du limiteur : crête ≤ −3 dBFS (mesurée aussi par rendu OfflineAudioContext dans Chromium).
+  assert.ok(S.PLAFOND <= 0.708 && S.PLAFOND >= 0.5);
+  // Module léger : aucun fichier audio, moins de 12 Ko.
+  assert.ok((await readFile(path.join(SITE, "js/sons.js"))).length < 12 * 1024);
   // Audible sur un haut-parleur de téléphone (26/12, retour PasKing « je n'entends rien »), sous un limiteur.
   assert.ok(S.AMPLI >= 6 && S.AMPLI <= 12);
   assert.ok(S.SIGNAUX.clic && S.dureePartition(S.SIGNAUX.clic.notes) <= 0.1);
@@ -922,7 +942,9 @@ test("sons : sept signaux courts, jamais sans geste réel, bouton mémorisé, pa
     noeud() { return { connect: (x) => x, gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start: () => sons.push("start"), stop() {} }; }
     createGain() { return this.noeud(); } createOscillator() { return this.noeud(); } createBiquadFilter() { return this.noeud(); } createBufferSource() { return this.noeud(); }
     createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
+    createWaveShaper() { const w = this.noeud(); courbes.push(w); return w; }
   }
+  const courbes = [];
   const memoire = {};
   const win = {
     performance: { now: () => t }, AudioContext: FauxContexte,
@@ -943,9 +965,17 @@ test("sons : sept signaux courts, jamais sans geste réel, bouton mémorisé, pa
   assert.equal(s.jouer("rouge"), true);
   assert.ok(sons.length > 0);
   assert.deepEqual(vibrations, [[40]]);
+  // Le limiteur : courbe qui ne dépasse jamais le plafond, linéaire aux niveaux normaux.
+  assert.equal(courbes.length, 1);
+  const c = courbes[0].curve;
+  assert.ok(Math.max(...c.map(Math.abs)) <= S.PLAFOND + 1e-6);
+  assert.ok(Math.abs(c[512 + 128] - 0.25) < 1e-6, "linéaire à −12 dBFS");
   // Mouvement réduit : le son reste, pas de vibration.
   reduit = true;
   assert.equal(s.jouer("bloque"), true);
+  assert.equal(vibrations.length, 1);
+  for (const nom of Object.keys(S.SIGNAUX)) assert.equal(s.jouer(nom), true, nom);
+  assert.equal(courbes.length, 1, "un seul limiteur pour la page");
   assert.equal(vibrations.length, 1);
   // Plus de 10 s après le geste : muet.
   t += S.DELAI_GESTE_MS + 1;

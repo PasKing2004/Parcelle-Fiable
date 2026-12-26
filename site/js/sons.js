@@ -1,56 +1,63 @@
-// L'identité sonore de Parcelle Fiable : sept signaux courts d'une même famille
-// (papier, encre, tampon, sceau), synthétisés en Web Audio. Aucun fichier son.
+// L'identité sonore de Parcelle Fiable : un guichet foncier de Bamako, pas des bips.
+// Tout est synthétisé en Web Audio (aucun fichier son), d'après des instruments mandingues :
+// - le BALAFON : lame de bois frappée (partiels inharmoniques ≈ 1 ; 3,9 ; 9,2 × f, les aigus
+//   s'éteignent plus vite) et le grésillement du mirliton des calebasses (toile d'araignée),
+//   sur la gamme pentatonique Do Ré Mi Sol La ;
+// - la KORA : une corde pincée (Karplus-Strong) pour l'accord et le sceau ;
+// - le DJEMBÉ : la basse qui chute (ROUGE) et le « slap » claqué (BLOQUÉ) ;
+// - le kèsè-kèsè (hochet) pour le simple clic ;
+// - le TAMPON du guichet des Domaines frappé sur le bureau en bois (BLOQUÉ, scellé).
 //
 // Règles tenues par ce module :
-// - JAMAIS de son sans un geste réel de la personne : chaque signal est lié à une action de
-//   la page faite au doigt ou au clavier (event.isTrusted), dans les 10 secondes. Ce que
-//   fait le conseiller IA ou un outil automatique seul reste muet ;
-// - volume bas, chaque signal ≤ 0,6 s ; rien au survol ni à la frappe ;
+// - JAMAIS de son sans un geste réel (event.isTrusted) dans les 10 secondes : ce que fait le
+//   conseiller IA ou un outil automatique seul reste muet ; rien au survol ni à la frappe ;
+// - chaque signal ≤ 0,6 s ; un limiteur évite toute saturation ;
 // - bouton 🔊/🔇 mémorisé dans ce navigateur (localStorage « pf-son ») ;
 // - vibration courte seulement si le mouvement n'est pas réduit (prefers-reduced-motion).
-// Les annonces pour lecteurs d'écran restent celles de la page (aria-live) : le son les double,
-// il ne les remplace pas.
+// Les annonces pour lecteurs d'écran restent celles de la page (aria-live).
 
 export const CLE_STOCKAGE = "pf-son";
 export const DELAI_GESTE_MS = 10000;
-export const VOLUME = 0.5; // gain général (chaque signal reste lui-même très bas)
-// Les partitions sont écrites à l'échelle « studio » ; un haut-parleur de téléphone en rend
-// une petite part : AMPLI les ramène à un niveau audible, un limiteur évite toute saturation.
+export const VOLUME = 0.5;
+// Partitions écrites bas ; AMPLI les rend audibles sur un haut-parleur de téléphone, sous limiteur.
 export const AMPLI = 9;
+export const PLAFOND = 0.7; // crête maximale (≈ −3,1 dBFS)
+// Gamme pentatonique mandingue (Hz, tempérée) : Do Ré Mi Sol La.
+export const GAMME = { do4: 261.63, mi4: 329.63, sol4: 392, la4: 440, do5: 523.25, re5: 587.33, mi5: 659.26, sol5: 783.99, la5: 880, do6: 1046.5 };
+const G = GAMME;
 
 /**
- * Les signaux : durée (s), vibration (ms) et partition. Une partition est une liste de
- * notes { t: départ (s), f: fréquence (Hz), f2: fréquence d'arrivée, d: durée (s), g: gain,
- * type: forme d'onde } ou de bruits { bruit: true, t, d, g, filtre: Hz }.
+ * Les signaux : durée (s), vibration (ms) et partition. Chaque frappe : { k: instrument
+ * (lame, grain, kora, tom, slap, tampon), t: départ (s), d: durée (s), g: gain, f: Hz }.
  */
 export const SIGNAUX = {
-  // Le doigt pose le papier sur le guichet : un tapotement de papier, très léger.
-  verifier: { duree: 0.06, vibre: null, notes: [{ bruit: true, t: 0, d: 0.05, g: 0.05, filtre: 2400 }, { t: 0, f: 1250, d: 0.04, g: 0.015, type: "sine" }] },
-  // VERT : un accord doux qui monte (do–mi–sol).
-  vert: { duree: 0.5, vibre: null, notes: [{ t: 0, f: 523.25, d: 0.42, g: 0.035, type: "sine" }, { t: 0.06, f: 659.25, d: 0.38, g: 0.03, type: "sine" }, { t: 0.12, f: 783.99, d: 0.36, g: 0.028, type: "sine" }] },
-  // ORANGE : deux notes neutres, égales.
-  orange: { duree: 0.38, vibre: null, notes: [{ t: 0, f: 587.33, d: 0.16, g: 0.04, type: "triangle" }, { t: 0.19, f: 587.33, d: 0.17, g: 0.04, type: "triangle" }] },
-  // ROUGE : une alerte grave et courte, deux pas qui descendent.
-  rouge: { duree: 0.4, vibre: [40], notes: [{ t: 0, f: 330, f2: 300, d: 0.17, g: 0.06, type: "triangle" }, { t: 0.19, f: 247, f2: 220, d: 0.2, g: 0.06, type: "triangle" }] },
-  // Un appui sur un bouton : un petit clic de papier, très court.
-  clic: { duree: 0.035, vibre: null, notes: [{ bruit: true, t: 0, d: 0.03, g: 0.035, filtre: 3200 }, { t: 0, f: 1600, d: 0.025, g: 0.012, type: "sine" }] },
-  // Accord donné : un tic d'encre.
-  accord: { duree: 0.05, vibre: null, notes: [{ t: 0, f: 1800, d: 0.03, g: 0.025, type: "sine" }, { bruit: true, t: 0, d: 0.025, g: 0.03, filtre: 4000 }] },
-  // BLOQUÉ : un coup de tampon sourd.
-  bloque: { duree: 0.26, vibre: [25, 40, 25], notes: [{ t: 0, f: 150, f2: 55, d: 0.2, g: 0.11, type: "sine" }, { t: 0, f: 420, f2: 200, d: 0.14, g: 0.05, type: "triangle" }, { bruit: true, t: 0, d: 0.09, g: 0.07, filtre: 1400 }] },
-  // Dossier scellé : le sceau appuyé, puis une petite cloche.
-  scelle: { duree: 0.6, vibre: [15], notes: [{ t: 0, f: 130, f2: 60, d: 0.16, g: 0.08, type: "sine" }, { t: 0, f: 360, f2: 180, d: 0.12, g: 0.04, type: "triangle" }, { bruit: true, t: 0, d: 0.07, g: 0.05, filtre: 600 }, { t: 0.13, f: 1318.5, d: 0.45, g: 0.03, type: "sine" }, { t: 0.13, f: 2637, d: 0.3, g: 0.008, type: "sine" }] },
+  // Un appui : un grain de kèsè-kèsè contre la calebasse.
+  clic: { duree: 0.04, vibre: null, notes: [{ k: "grain", t: 0, d: 0.035, g: 0.1 }] },
+  // Vérifier : une lame de balafon, légère.
+  verifier: { duree: 0.3, vibre: null, notes: [{ k: "lame", t: 0, d: 0.28, g: 0.068, f: G.sol5 }] },
+  // VERT : trois lames qui montent (Mi Sol La), chaleureuses.
+  vert: { duree: 0.5, vibre: null, notes: [{ k: "lame", t: 0, d: 0.26, g: 0.055, f: G.mi5 }, { k: "lame", t: 0.09, d: 0.26, g: 0.055, f: G.sol5 }, { k: "lame", t: 0.18, d: 0.32, g: 0.06, f: G.la5 }] },
+  // ORANGE : deux lames égales, neutres (Ré).
+  orange: { duree: 0.4, vibre: null, notes: [{ k: "lame", t: 0, d: 0.2, g: 0.065, f: G.re5 }, { k: "lame", t: 0.18, d: 0.2, g: 0.065, f: G.re5 }] },
+  // ROUGE : le balafon descend (La Mi Do) et la basse du djembé tombe.
+  rouge: { duree: 0.55, vibre: [40], notes: [{ k: "lame", t: 0, d: 0.18, g: 0.07, f: G.la4 }, { k: "lame", t: 0.1, d: 0.18, g: 0.07, f: G.mi4 }, { k: "lame", t: 0.2, d: 0.25, g: 0.075, f: G.do4 }, { k: "tom", t: 0.22, d: 0.32, g: 0.05, f: 130 }] },
+  // Accord : une corde aiguë de kora pincée.
+  accord: { duree: 0.36, vibre: null, notes: [{ k: "kora", t: 0, d: 0.35, g: 0.045, f: G.la5 }] },
+  // BLOQUÉ : le tampon du guichet frappé sur le bureau, et un slap de djembé.
+  bloque: { duree: 0.28, vibre: [25, 40, 25], notes: [{ k: "tampon", t: 0, d: 0.22, g: 0.055 }, { k: "slap", t: 0.004, d: 0.08, g: 0.04 }] },
+  // Dossier scellé : le tampon, puis la kora dit Sol La Do.
+  scelle: { duree: 0.6, vibre: [15], notes: [{ k: "tampon", t: 0, d: 0.16, g: 0.05 }, { k: "kora", t: 0.15, d: 0.24, g: 0.04, f: G.sol5 }, { k: "kora", t: 0.25, d: 0.24, g: 0.04, f: G.la5 }, { k: "kora", t: 0.35, d: 0.25, g: 0.045, f: G.do6 }] },
 };
 
-/** La durée réelle d'une partition (fin de la dernière note), en secondes. */
+/** La durée réelle d'une partition (fin de la dernière frappe), en secondes. */
 export function dureePartition(notes) {
   return Math.max(...notes.map((n) => n.t + n.d));
 }
 
+const PI2 = 2 * Math.PI;
+
 export class Sons {
-  /**
-   * :param options: { win: la fenêtre (globalThis par défaut), stockage: localStorage }.
-   */
+  /** :param options: { win: la fenêtre (globalThis par défaut), stockage: localStorage }. */
   constructor({ win = globalThis, stockage = null } = {}) {
     this.win = win;
     try { this.stockage = stockage ?? win.localStorage ?? null; } catch { this.stockage = null; }
@@ -59,26 +66,19 @@ export class Sons {
     this.actif = lu !== "off";
     this.dernierGeste = -Infinity;
     this.ctx = null;
-    this.joues = []; // journal des signaux joués (pour les tests et le débogage)
+    this.joues = []; // journal des signaux joués (tests, débogage)
   }
 
-  maintenant() {
-    return this.win.performance?.now?.() ?? Date.now();
-  }
+  maintenant() { return this.win.performance?.now?.() ?? Date.now(); }
 
   /** Active ou coupe le son ; le choix reste dans ce navigateur. */
   setActif(oui) {
     this.actif = Boolean(oui);
-    try { this.stockage?.setItem(CLE_STOCKAGE, this.actif ? "on" : "off"); } catch { /* stockage refusé */ }
+    try { this.stockage?.setItem(CLE_STOCKAGE, this.actif ? "on" : "off"); } catch { /* refusé */ }
     return this.actif;
   }
 
-  /**
-   * À appeler dans le gestionnaire d'un clic, d'un appui ou d'une touche sur la page.
-   * Un événement fabriqué par un script (isTrusted false) n'ouvre rien.
-   *
-   * :return: True si le geste est réel.
-   */
+  /** Dans le gestionnaire d'un geste ; un événement de script (isTrusted false) n'ouvre rien. */
   geste(evenement) {
     if (!evenement || evenement.isTrusted !== true) return false;
     this.dernierGeste = this.maintenant();
@@ -93,20 +93,11 @@ export class Sons {
     return true;
   }
 
-  /** Un geste réel a eu lieu il y a moins de DELAI_GESTE_MS. */
-  gesteRecent() {
-    return this.maintenant() - this.dernierGeste <= DELAI_GESTE_MS;
-  }
+  gesteRecent() { return this.maintenant() - this.dernierGeste <= DELAI_GESTE_MS; }
 
-  mouvementReduit() {
-    return Boolean(this.win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
-  }
+  mouvementReduit() { return Boolean(this.win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches); }
 
-  /**
-   * Joue un signal, seulement si le son est actif et qu'un geste réel vient d'avoir lieu.
-   *
-   * :return: True si le signal a été joué.
-   */
+  /** Joue un signal, seulement si le son est actif et qu'un geste réel vient d'avoir lieu. */
   jouer(nom) {
     const s = SIGNAUX[nom];
     if (!s || !this.actif || !this.gesteRecent()) return false;
@@ -114,56 +105,110 @@ export class Sons {
     if (s.vibre && !this.mouvementReduit()) {
       try { this.win.navigator?.vibrate?.(s.vibre); } catch { /* sans effet */ }
     }
-    const ctx = this.ctx;
-    if (!ctx) return true;
-    try {
-      const t0 = ctx.currentTime + 0.01;
-      const sortie = ctx.createGain();
-      sortie.gain.value = VOLUME * AMPLI;
-      if (!this.limiteur && ctx.createDynamicsCompressor) {
-        this.limiteur = ctx.createDynamicsCompressor();
-        this.limiteur.threshold.value = -10;
-        this.limiteur.knee.value = 6;
-        this.limiteur.ratio.value = 12;
-        this.limiteur.attack.value = 0.002;
-        this.limiteur.release.value = 0.12;
-        this.limiteur.connect(ctx.destination);
-      }
-      sortie.connect(this.limiteur || ctx.destination);
-      for (const n of s.notes) (n.bruit ? this.bruit : this.note).call(this, ctx, sortie, t0, n);
-    } catch { /* le son est facultatif */ }
+    if (this.ctx) try { this.programmer(this.ctx, nom, this.ctx.currentTime + 0.01); } catch { /* facultatif */ }
     return true;
   }
 
-  /** Une note avec une enveloppe percussive (attaque 5 ms, chute exponentielle). */
-  note(ctx, sortie, t0, n) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = n.type || "sine";
-    o.frequency.setValueAtTime(n.f, t0 + n.t);
-    if (n.f2) o.frequency.exponentialRampToValueAtTime(n.f2, t0 + n.t + n.d);
-    g.gain.setValueAtTime(0.0001, t0 + n.t);
-    g.gain.exponentialRampToValueAtTime(n.g, t0 + n.t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.t + n.d);
-    o.connect(g).connect(sortie);
-    o.start(t0 + n.t);
-    o.stop(t0 + n.t + n.d + 0.02);
+  /** Écrit un signal dans un contexte audio (temps réel ou OfflineAudioContext pour les tests). */
+  programmer(ctx, nom, t0 = 0) {
+    const sortie = ctx.createGain();
+    sortie.gain.value = VOLUME * AMPLI;
+    // Limiteur sans état : courbe linéaire jusqu'à −6 dBFS, puis douce jusqu'au plafond −3 dBFS.
+    let lim = ctx === this.ctx ? this.limiteur : null;
+    if (!lim && ctx.createWaveShaper) {
+      lim = ctx.createWaveShaper();
+      const c = new Float32Array(1025);
+      for (let i = 0; i < 1025; i++) {
+        const x = i / 512 - 1, a = Math.abs(x);
+        c[i] = Math.sign(x) * (a <= 0.5 ? a : 0.5 + (PLAFOND - 0.5) * Math.tanh((a - 0.5) / (PLAFOND - 0.5)));
+      }
+      lim.curve = c;
+      lim.oversample = "2x";
+      lim.connect(ctx.destination);
+      if (ctx === this.ctx) this.limiteur = lim;
+    }
+    sortie.connect(lim || ctx.destination);
+    for (const n of SIGNAUX[nom].notes) this[n.k](ctx, sortie, t0 + n.t, n);
   }
 
-  /** Un bruit bref filtré : le grain du papier, le choc du tampon. */
-  bruit(ctx, sortie, t0, n) {
-    const len = Math.max(1, Math.floor(ctx.sampleRate * n.d));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filtre = ctx.createBiquadFilter();
-    filtre.type = "lowpass";
-    filtre.frequency.value = n.filtre || 1000;
-    const g = ctx.createGain();
-    g.gain.value = n.g;
-    src.connect(filtre).connect(g).connect(sortie);
-    src.start(t0 + n.t);
+  // — briques —
+  osc(ctx, out, t, f, f2, d, g, type = "sine") {
+    const o = ctx.createOscillator(), e = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    e.gain.setValueAtTime(0.0001, t);
+    e.gain.exponentialRampToValueAtTime(g, t + 0.003);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(e).connect(out);
+    o.start(t);
+    o.stop(t + d + 0.02);
+  }
+
+  /** Une source de tampon remplie par fn(temps en s) sur d secondes, filtrée, au gain g. */
+  tampon_(ctx, out, t, d, g, fn, ftype, ff, q) {
+    const sr = ctx.sampleRate, len = Math.max(1, Math.floor(sr * d));
+    const b = ctx.createBuffer(1, len, sr), x = b.getChannelData(0);
+    for (let i = 0; i < len; i++) x[i] = fn(i / sr, i, x, sr);
+    const src = ctx.createBufferSource(), e = ctx.createGain();
+    src.buffer = b;
+    e.gain.value = g;
+    let n = src;
+    if (ftype) {
+      const fl = ctx.createBiquadFilter();
+      fl.type = ftype;
+      fl.frequency.value = ff;
+      if (fl.Q) fl.Q.value = q || 1;
+      n = src.connect(fl);
+    }
+    n.connect(e).connect(out);
+    src.start(t);
+  }
+
+  // — instruments —
+  /** Lame de balafon : partiels inharmoniques, choc de mailloche, mirliton qui grésille. */
+  lame(ctx, out, t, { f, d, g }) {
+    [[1, 1, 1], [3.9, 0.5, 0.42], [9.2, 0.22, 0.18]].forEach(([m, a, k]) => this.osc(ctx, out, t, f * m, 0, d * k, g * a));
+    const bruit = () => Math.random() * 2 - 1;
+    this.tampon_(ctx, out, t, 0.012, g * 1.6, (s) => bruit() * Math.exp(-s / 0.003), "bandpass", f * 2, 1.2);
+    this.tampon_(ctx, out, t, d * 0.8, g * 0.9, (s) => bruit() * (0.5 + 0.5 * Math.sin(PI2 * f * s)) ** 4 * Math.exp(-s / (d * 0.25)), "bandpass", 2200, 2.5);
+  }
+
+  /** Kèsè-kèsè : quelques graines contre la calebasse. */
+  grain(ctx, out, t, { d, g }) {
+    const coups = [0, 0.009, 0.017, 0.024];
+    this.tampon_(ctx, out, t, d, g * 2, (s) => coups.reduce((a, c) => a + (s >= c ? Math.exp(-(s - c) / 0.0018) * (c ? 0.6 : 1) : 0), 0) * (Math.random() * 2 - 1), "bandpass", 4200, 1.4);
+    this.osc(ctx, out, t, 1150, 900, 0.02, g * 0.35);
+  }
+
+  /** Corde de kora : Karplus-Strong (bruit dans une boucle qui s'amortit). */
+  kora(ctx, out, t, { f, d, g }) {
+    let N = 0;
+    this.tampon_(ctx, out, t, d, g * 3, (s, i, x, sr) => {
+      N = N || Math.max(2, Math.round(sr / f));
+      const v = i < N ? Math.random() * 2 - 1 : 0.996 * 0.5 * (x[i - N] + x[Math.max(0, i - N - 1)]);
+      return i < N ? v * 0.5 + (i ? x[i - 1] * 0.5 : 0) : v * (s > d - 0.03 ? (d - s) / 0.03 : 1);
+    }, "highpass", 180, 0.7);
+  }
+
+  /** Basse de djembé : la peau grave dont la hauteur chute, avec harmoniques médiums. */
+  tom(ctx, out, t, { f, d, g }) {
+    this.osc(ctx, out, t, f, f * 0.45, d, g);
+    this.osc(ctx, out, t, f * 2.1, f * 0.9, d * 0.6, g * 0.8, "triangle");
+    this.osc(ctx, out, t, f * 5.3, f * 2.6, d * 0.3, g * 0.3);
+    this.tampon_(ctx, out, t, 0.04, g * 0.9, (s) => (Math.random() * 2 - 1) * Math.exp(-s / 0.008), "lowpass", 900);
+  }
+
+  /** Slap de djembé : la main claque le bord de la peau. */
+  slap(ctx, out, t, { d, g }) {
+    this.tampon_(ctx, out, t, d, g * 2.6, (s) => (Math.random() * 2 - 1) * Math.exp(-s / 0.012), "bandpass", 2300, 0.9);
+    this.osc(ctx, out, t, 640, 380, d * 0.8, g * 0.5, "triangle");
+  }
+
+  /** Tampon du guichet sur le bureau en bois : choc, puis la planche résonne (180–400 Hz). */
+  tampon(ctx, out, t, { d, g }) {
+    this.tampon_(ctx, out, t, 0.06, g * 1.4, (s) => (Math.random() * 2 - 1) * Math.exp(-s / 0.01), "lowpass", 1500);
+    this.osc(ctx, out, t, 110, 55, d * 0.7, g * 0.5);
+    [[190, 1, 0.75], [272, 0.8, 0.55], [385, 0.6, 0.4], [770, 0.6, 0.3], [1160, 0.35, 0.15]].forEach(([fr, a, k]) => this.osc(ctx, out, t, fr, fr * 0.97, d * k, g * a, fr > 500 ? "triangle" : "sine"));
   }
 }
