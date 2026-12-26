@@ -762,6 +762,8 @@ export class PageView {
   appliquerTextes() {
     const L = this.app.lang;
     this.doc.documentElement.lang = L;
+    // L'onglet du navigateur suit la langue de la page.
+    if (MOTS[L]?.titre_onglet && "title" in this.doc) this.doc.title = MOTS[L].titre_onglet;
     for (const [id, texte] of Object.entries(TEXTES[L])) {
       const el = this.$(id);
       if (el) el.textContent = texte;

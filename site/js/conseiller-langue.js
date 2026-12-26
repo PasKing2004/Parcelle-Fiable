@@ -3,7 +3,8 @@
 // Le runtime agentify-website (tools/agentify-website/runtime, copié tel quel) écrit son
 // panneau en anglais. Sans toucher au runtime, ce module traduit en français les textes
 // FIXES de ce panneau (boutons, titres, réglages, états) quand la page est en français, et
-// remet l'anglais d'origine quand la page passe en anglais.
+// remet l'anglais d'origine quand la page passe en anglais. En anglais, les noms des
+// partenaires (écrits en français par leurs sites) prennent leur nom anglais.
 //
 // Ce qui n'est JAMAIS traduit, pour ne rien casser :
 // - les messages de la conversation (sauf le premier message d'accueil, écrit par la page) ;
@@ -113,6 +114,40 @@ export const MOTIFS_FR = [
   [/^Deleted setup "(.+)"\.$/, (m) => `Réglage « ${m[1]} » supprimé.`],
 ];
 
+/**
+ * Textes du panneau à mettre en anglais quand la page est en anglais. Le runtime écrit en
+ * anglais, sauf les noms des réseaux partenaires, qui viennent de leurs sites (en français).
+ */
+export const TEXTES_EN = {
+  "your concierge": "your adviser",
+  "partner network": "partner site (DEMO)",
+};
+
+/**
+ * Traduit en anglais un texte du panneau, ou rend null s'il ne change pas.
+ *
+ * :param texte: Le texte d'origine du runtime.
+ * :param nomsEn: Les noms des partenaires, français → anglais (« Notaire (DÉMO) » → « Notary (DEMO) »).
+ * :return: Le texte anglais, avec les mêmes espaces autour, ou null.
+ */
+export function traduireEn(texte, nomsEn = {}) {
+  const s = String(texte ?? "");
+  const coeur = s.trim();
+  if (!coeur) return null;
+  let en = Object.hasOwn(TEXTES_EN, coeur) ? TEXTES_EN[coeur] : null;
+  if (en === null) {
+    let t = coeur;
+    // Les noms les plus longs d'abord, pour ne jamais couper un nom dans un autre.
+    for (const fr of Object.keys(nomsEn).sort((a, b) => b.length - a.length)) {
+      if (fr && t.includes(fr)) t = t.split(fr).join(nomsEn[fr]);
+    }
+    if (t !== coeur) en = t;
+  }
+  if (en === null) return null;
+  const i = s.indexOf(coeur);
+  return s.slice(0, i) + en + s.slice(i + coeur.length);
+}
+
 /** Zones à ne jamais traduire (voir l'en-tête du fichier). */
 const EXCLUS = ".ns-msg:not(.ns-turn-status), .ns-consent, .ns-dev, .ns-action-list, .pf-actions, .pf-noms, dialog, pre, code, script, style, .ns-modal";
 const ATTRIBUTS = ["placeholder", "title", "aria-label"];
@@ -158,14 +193,15 @@ export function messageAccueil(lang, besoinCle, description) {
 export class LangueConseiller {
   /**
    * :param root: L'élément #agent-app.
-   * :param options: { lang, besoinCle, description, salutationFr }.
+   * :param options: { lang, besoinCle, description, salutationFr, nomsEn }.
    */
-  constructor(root, { lang = "fr", besoinCle = false, description = "", salutationFr = "" } = {}) {
+  constructor(root, { lang = "fr", besoinCle = false, description = "", salutationFr = "", nomsEn = {} } = {}) {
     this.root = root;
     this.lang = lang;
     this.besoinCle = besoinCle;
     this.description = description;
     this.salutationFr = salutationFr;
+    this.nomsEn = nomsEn || {};
     this.originaux = new WeakMap(); // nœud texte → texte anglais d'origine
     this.attrOriginaux = new WeakMap(); // élément → { attribut: texte d'origine }
     this.observateur = null;
@@ -205,20 +241,22 @@ export class LangueConseiller {
     }
   }
 
+  /** Le texte voulu dans la langue de la page, à partir du texte d'origine du runtime. */
+  traduire(source) {
+    return this.lang === "fr" ? traduireFr(source) : traduireEn(source, this.nomsEn);
+  }
+
   texte(n) {
     if (!n || n.nodeType !== 3 || this.exclu(n.parentElement)) return;
     const actuel = n.nodeValue;
-    if (this.lang === "fr") {
-      const fr = traduireFr(actuel);
-      if (fr !== null && fr !== actuel) {
-        this.originaux.set(n, actuel);
-        n.nodeValue = fr;
-      }
-    } else if (this.originaux.has(n)) {
-      const en = this.originaux.get(n);
-      this.originaux.delete(n);
-      if (traduireFr(en) === actuel) n.nodeValue = en;
-    }
+    // Le texte d'origine : celui gardé, tant que le nœud porte encore notre traduction ;
+    // sinon le runtime a écrit un nouveau texte, qui devient l'origine.
+    const memo = this.originaux.get(n);
+    const source = memo && memo.applique === actuel ? memo.source : actuel;
+    const voulu = this.traduire(source) ?? source;
+    if (voulu !== actuel) n.nodeValue = voulu;
+    if (voulu !== source) this.originaux.set(n, { source, applique: voulu });
+    else this.originaux.delete(n);
   }
 
   attributs(el) {
@@ -227,13 +265,12 @@ export class LangueConseiller {
     for (const a of ATTRIBUTS) {
       if (!el.hasAttribute(a)) continue;
       const actuel = el.getAttribute(a);
-      if (this.lang === "fr") {
-        const fr = traduireFr(actuel);
-        if (fr !== null && fr !== actuel) { memo[a] = actuel; el.setAttribute(a, fr); }
-      } else if (memo[a] !== undefined) {
-        if (traduireFr(memo[a]) === actuel) el.setAttribute(a, memo[a]);
-        delete memo[a];
-      }
+      const m = memo[a];
+      const source = m && m.applique === actuel ? m.source : actuel;
+      const voulu = this.traduire(source) ?? source;
+      if (voulu !== actuel) el.setAttribute(a, voulu);
+      if (voulu !== source) memo[a] = { source, applique: voulu };
+      else delete memo[a];
     }
     this.attrOriginaux.set(el, memo);
   }

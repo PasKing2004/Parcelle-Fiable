@@ -566,12 +566,12 @@ test("audit 1 : Kati sans titre → Domaines « Rien à consulter » (bouton dé
 
 test("audit 2 : sceau dans l'arbre d'accessibilité — section titrée, vrais boutons, reçu en groupe titré, repères", async () => {
   const html = await readFile(path.join(SITE, "index.html"), "utf8");
-  assert.match(html, /<section class="sceau" id="bloc-sceau" aria-labelledby="t-sceller">\s*<h3 id="t-sceller">/);
+  assert.match(html, /<section class="carte sceau" id="bloc-sceau" aria-labelledby="t-sceller">\s*<h2 id="t-sceller">/);
   for (const id of ["bouton-sceller", "bouton-nouveau", "bouton-copier", "bouton-imprimer-recu", "bouton-telecharger"]) {
     assert.match(html, new RegExp(`<button type="button" id="${id}"`), id);
   }
   assert.match(html, /<div id="recu" class="recu" role="group" aria-labelledby="recu-titre" hidden>/);
-  assert.match(html, /<h4 class="recu-titre" id="recu-titre">/);
+  assert.match(html, /<h3 class="recu-titre" id="recu-titre">/);
   for (const tag of ["<header", "<nav", "<main", "<footer"]) assert.ok(html.includes(tag), tag);
   // Séparateurs pour les lecteurs d'écran : « DÉMO : Projet… », « Le papier : 4/9 renseignés ».
   assert.match(html, /DÉMO<\/span><span class="sr">&nbsp;:&nbsp;<\/span>/);
@@ -660,4 +660,115 @@ test("audit 4–5–15 : conseiller en français sans toucher au runtime ni à l
   const html = await readFile(path.join(SITE, "index.html"), "utf8");
   assert.ok(!/Si ce message reste/.test(html));
   assert.match(html, /<details class="details-tech" id="d-tech-pied">/);
+});
+
+// ——— 2e audit juge (26/12) ———
+
+/** Le contenu d'un élément <section id="…"> de l'HTML, sections imbriquées comprises. */
+function sectionParId(html, id) {
+  const debut = html.indexOf(`id="${id}"`);
+  const ouvre = html.lastIndexOf("<section", debut);
+  let profondeur = 0;
+  const re = /<\/?section\b/g;
+  re.lastIndex = ouvre;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    profondeur += m[0] === "<section" ? 1 : -1;
+    if (profondeur === 0) return html.slice(ouvre, m.index + "</section>".length);
+  }
+  return null;
+}
+
+test("audit2 1 : le sceau est une région à part de <main>, titre h2, rien de caché autour", async () => {
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  const sceau = sectionParId(html, "bloc-sceau");
+  assert.ok(sceau, "bloc-sceau trouvé");
+  // Plus imbriqué dans l'étape 4 : un repère de premier niveau, comme les étapes.
+  assert.ok(!sectionParId(html, "etape-4").includes('id="bloc-sceau"'));
+  const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
+  assert.ok(main.includes('id="bloc-sceau"'));
+  // Rien qui retire le bloc de l'arbre d'accessibilité (le reçu seul reste « hidden » jusqu'au sceau).
+  const ouverture = sceau.slice(0, sceau.indexOf(">") + 1);
+  assert.ok(!/aria-hidden|inert|role="presentation"|role="none"|hidden/.test(ouverture), ouverture);
+  assert.ok(!/<details/.test(sceau), "pas de repli fermé autour des boutons");
+  assert.ok(!/aria-hidden="true"(?![^>]*class="cachet")/.test(sceau.replace(/<svg class="cachet"[^>]*>/, "")), "seul le cachet décoratif est caché");
+  assert.match(sceau, /<button type="button" id="bouton-sceller" class="principal" aria-describedby="t-sceller-aide" disabled>/);
+  const css = await readFile(path.join(SITE, "styles.css"), "utf8");
+  assert.ok(!/content-visibility/.test(css), "pas de content-visibility qui sortirait le bloc de l'arbre");
+  // L'impression du reçu suit le nouveau placement.
+  assert.match(css, /body\.imprimer-recu main > \*:not\(#bloc-sceau\)/);
+});
+
+test("audit2 2 : en anglais, onglet, nom de la conversation et constats « Land Registry »", async () => {
+  const { MOTS } = await import(url(path.join(SITE, "js/i18n.js")));
+  assert.match(MOTS.en.titre_onglet, /^Parcelle Fiable — check a land paper before you pay \(Mali\) · DEMO$/);
+  const html = await readFile(path.join(SITE, "index.html"), "utf8");
+  assert.equal(MOTS.fr.titre_onglet, html.match(/<title>([^<]+)<\/title>/)[1], "le titre FR reste celui de l'HTML");
+  assert.equal(MOTS.en.conversation, "Conversation with the adviser");
+  assert.equal(MOTS.fr.conversation, "Conversation avec le conseiller");
+  const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(appJs, /this\.doc\.title = MOTS\[L\]\.titre_onglet/);
+  const siteJs = await readFile(path.join(SITE, "site.js"), "utf8");
+  assert.match(siteJs, /MOTS\[lang === "en" \? "en" : "fr"\]\.conversation/);
+  // Dans les règles, tout le texte anglais dit « Land Registry », jamais « Domaines ».
+  const regles = await readJson(path.join(SITE, "rules/droit-foncier-mali.rules.json"));
+  const textesEn = [];
+  const parcours = (v) => {
+    if (Array.isArray(v)) v.forEach(parcours);
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { if (k === "en" && typeof x === "string") textesEn.push(x); else parcours(x); }
+  };
+  parcours(regles);
+  assert.ok(textesEn.length > 20);
+  for (const t of textesEn) assert.ok(!/Domaines/.test(t), t);
+  assert.ok(textesEn.some((t) => /Land Registry/.test(t)));
+  // Le moteur sert le même texte en anglais (copie .mjs régénérée).
+  const r = (await import(url(path.join(SITE, "engine/parcelle-engine.js")))).checkDocument({ type_document: "permis_occuper", date_document: "2022", commune: "Kati" }, { lang: "en" });
+  assert.ok(!/Domaines/.test(JSON.stringify(r.findings ?? r)), "constats EN sans « Domaines »");
+});
+
+test("audit2 2–3 : noms des partenaires en anglais dans le panneau IA, retour au français, runtime intact", async () => {
+  const L = await import(url(path.join(SITE, "js/conseiller-langue.js")));
+  const noms = Object.fromEntries(PARTNERS.map((p) => [p.libelle, p.libelle_en]));
+  assert.equal(L.traduireEn("Notaire (DÉMO)", noms), "Notary (DEMO)");
+  assert.equal(L.traduireEn("Géomètre (DÉMO)", noms), "Surveyor (DEMO)");
+  assert.equal(L.traduireEn("Intermédiaire (DÉMO PIÈGE)", noms), "Middleman (DEMO TRAP)");
+  assert.equal(L.traduireEn("Checking Intermédiaire (DÉMO PIÈGE) systems…", noms), "Checking Middleman (DEMO TRAP) systems…");
+  assert.equal(L.traduireEn(" your concierge ", noms), " your adviser ");
+  assert.equal(L.traduireEn("Send", noms), null);
+  // Simulation du panneau : nœuds texte du runtime, la page passe EN puis FR.
+  const noeud = (v) => ({ nodeType: 3, nodeValue: v, parentElement: { closest: () => null } });
+  const nom = noeud("Intermédiaire (DÉMO PIÈGE)");
+  const bouton = noeud("New chat");
+  const c = new L.LangueConseiller(null, { lang: "en", nomsEn: noms });
+  c.texte(nom); c.texte(bouton);
+  assert.equal(nom.nodeValue, "Middleman (DEMO TRAP)");
+  assert.equal(bouton.nodeValue, "New chat");
+  c.lang = "fr"; c.texte(nom); c.texte(bouton);
+  assert.equal(nom.nodeValue, "Intermédiaire (DÉMO PIÈGE)");
+  assert.equal(bouton.nodeValue, "Nouvelle conversation");
+  c.lang = "en"; c.texte(bouton);
+  assert.equal(bouton.nodeValue, "New chat", "l'anglais d'origine revient");
+  // Un texte réécrit par le runtime devient la nouvelle origine.
+  bouton.nodeValue = "Send"; c.lang = "fr"; c.texte(bouton);
+  assert.equal(bouton.nodeValue, "Envoyer");
+  // La liste technique et la carte de consentement restent exclues ; le runtime n'est pas modifié.
+  const src = await readFile(path.join(SITE, "js/conseiller-langue.js"), "utf8");
+  assert.match(src, /\.ns-action-list/);
+  for (const f of ["ui.js", "index.js"]) {
+    assert.equal(await readFile(path.join(SITE, "runtime", f), "utf8"), await readFile(path.join(SKILL, "runtime", f), "utf8"), f);
+  }
+  const siteJs = await readFile(path.join(SITE, "site.js"), "utf8");
+  assert.match(siteJs, /nomsEn: Object\.fromEntries\(PARTENAIRES/);
+});
+
+test("audit2 3–4–5 : noms d'agents non tronqués, zones tactiles ≥ 44 px, pas de grand blanc dans la conversation", async () => {
+  const css = await readFile(path.join(SITE, "styles.css"), "utf8");
+  assert.match(css, /#agent-app \.ns-anode \.ns-aname \{ white-space: normal; overflow: visible; text-overflow: clip;/);
+  assert.match(css, /\.langues button \{ min-width: 44px; min-height: 44px;/);
+  assert.match(css, /#agent-app #ns-devtoggle, #agent-app #ns-newchat \{ min-height: 44px;/);
+  assert.match(css, /\.tache label \{ position: relative; min-height: 44px;/);
+  assert.match(css, /\.tache input \{ position: absolute; left: 0; top: 6px; opacity: 0; width: 44px; height: 44px;/);
+  // La conversation n'a plus de hauteur fixe (720 / 540 px) : elle grandit avec les messages.
+  assert.ok(!/\[data-ns-slot="chat"\] \{ height: (720|540)px; \}/.test(css));
+  assert.match(css, /#agent-app\.ns-composed-app \[data-ns-slot="chat"\] \{ height: auto; \}/);
+  assert.match(css, /#agent-app \.ns-msgs \{ flex: 0 1 auto; min-height: 120px; max-height: min\(620px, 70vh\); \}/);
 });

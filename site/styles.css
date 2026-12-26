@@ -45,7 +45,7 @@ header.entete h1 { font: 600 var(--t31)/1.15 var(--serif); letter-spacing: -.015
 .garanties li { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t14); color: var(--texte); background: var(--carte); border: 1px solid var(--filet); border-radius: var(--rond); padding: 4px 12px 4px 8px; }
 .g-ico { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--marque-fond); color: var(--marque); font-size: 12px; font-weight: 600; }
 .langues { display: flex; gap: 0; border: 1px solid var(--filet-fort); border-radius: var(--rond); padding: 2px; background: var(--carte); }
-.langues button { min-width: 44px; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--rond); background: transparent; color: var(--doux); font-size: var(--t14); font-weight: 600; }
+.langues button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--rond); background: transparent; color: var(--doux); font-size: var(--t14); font-weight: 600; }
 .langues button[aria-pressed="true"] { background: var(--marque); color: #fff; }
 
 /* Barre d'étapes collante */
@@ -259,8 +259,8 @@ details.sous[open] { padding-bottom: 12px; }
 .pret-rouge { background: var(--rouge-fond); color: var(--rouge); } .pret-rouge::before { content: "✕ "; }
 .progression.complete .prog-barre span { background: var(--vert); }
 ol.a-faire { list-style: none; padding: 0; margin: 8px 0 0; }
-.tache label { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: start; padding: 6px 0; cursor: pointer; font-size: var(--t16); }
-.tache input { position: absolute; opacity: 0; width: 44px; height: 44px; margin: 0; min-height: 0; }
+.tache label { position: relative; min-height: 44px; display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: start; padding: 6px 0; cursor: pointer; font-size: var(--t16); }
+.tache input { position: absolute; left: 0; top: 6px; opacity: 0; width: 44px; height: 44px; margin: 0; min-height: 0; }
 .tache .case { width: 44px; height: 44px; display: grid; place-items: center; }
 .tache .case::before { content: ""; width: 24px; height: 24px; border: 2px solid var(--filet-fort); border-radius: var(--r6); background: #fff; transition: background .2s var(--doux-mvt), border-color .2s var(--doux-mvt); }
 .tache input:checked + .case::before { background: var(--marque) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat; border-color: var(--marque); }
@@ -276,14 +276,14 @@ pre.requisition { white-space: pre-wrap; background: var(--fond); border: 1px da
 body.scelle #bouton-sceller { display: none; }
 .recu .boutons { display: grid; grid-template-columns: 1fr 1fr; }
 .recu .boutons #bouton-copier { grid-column: 1 / -1; }
-.sceau { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--filet); }
+.sceau h2 { margin-top: 0; }
 #etat-sceau:empty { display: none; }
 #etat-sceau { font-size: var(--t14); color: var(--orange); }
 .recu { display: flex; gap: 16px; align-items: flex-start; margin-top: 12px; padding: 20px; border-radius: var(--r12); background: linear-gradient(180deg, #FFFDF7, var(--fond)); border: 1px solid #E8D9B5; }
 .cachet { flex: none; animation: cachet .5s var(--fort-mvt) both; filter: drop-shadow(0 4px 6px rgba(11,74,56,.25)); }
 @keyframes cachet { from { transform: scale(1.4) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .recu-corps { min-width: 0; flex: 1; }
-.recu-titre { font-size: var(--t20); margin: 0; font-family: var(--serif); font-weight: 600; }
+.recu .recu-titre { font-size: var(--t20); margin: 0; font-family: var(--serif); font-weight: 600; }
 .recu-heure { font: 500 var(--t12)/1.5 var(--mono); color: var(--doux); }
 .recu-hash-lab { margin: 12px 0 4px; font-size: var(--t12); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--doux); }
 .hash { font: 500 var(--t14)/1.6 var(--mono); color: var(--encre); background: #fff; border: 1px solid var(--filet); border-radius: var(--r6); padding: 8px 10px; overflow-wrap: anywhere; min-height: 3.6em; }
@@ -353,7 +353,7 @@ body > dialog .dialogue-actions button { margin: 0; width: 100%; }
   nav.etapes, .bandeau-demo { position: static; }
   body.imprimer-requisition > *:not(main), body.imprimer-requisition main > *:not(#etape-4), body.imprimer-requisition #etape-4 > *:not(#requisition) { display: none !important; }
   body.imprimer-requisition #requisition button, body.imprimer-requisition #requisition .aide { display: none; }
-  body.imprimer-recu > *:not(main), body.imprimer-recu main > *:not(#etape-4), body.imprimer-recu #etape-4 > *:not(#bloc-sceau) { display: none !important; }
+  body.imprimer-recu > *:not(main), body.imprimer-recu main > *:not(#bloc-sceau) { display: none !important; }
   body.imprimer-recu .boutons { display: none !important; }
 }
 
@@ -385,9 +385,15 @@ body > dialog .dialogue-actions button { margin: 0; width: 100%; }
   margin-top: 16px;
 }
 
-/* Set the height once the runtime has mounted the chat, so a failed load leaves no
-   empty box. */
-#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 720px; }
+/* The chat grows with its messages, between a small minimum and a scroll limit, so the
+   short welcome message does not sit above a large empty box (audit 26/12). */
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: auto; }
+#agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat { height: auto; min-height: 0; }
+#agent-app .ns-msgs { flex: 0 1 auto; min-height: 120px; max-height: min(620px, 70vh); }
+/* Touch targets of at least 44 px (audit 26/12): the runtime's Developer and New chat. */
+#agent-app #ns-devtoggle, #agent-app #ns-newchat { min-height: 44px; padding-inline: 14px; }
+/* Agent names wrap instead of being cut ("Intermédiaire (DÉM…"). */
+#agent-app .ns-anode .ns-aname { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 /* The runtime gives the chat no background of its own. Keep --ns-msgbg different from
    --ns-bg, or bot replies lose their bubble. */
 #agent-app .ns-chat { background: var(--ns-bg); }
@@ -452,5 +458,4 @@ body > dialog button { margin-right: 8px; }
   /* On a phone, each detail goes under its label, so an email is not split. */
   .assistant-review dl, .assistant-review:not(.carte-accord) dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
-  #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 540px; }
 }

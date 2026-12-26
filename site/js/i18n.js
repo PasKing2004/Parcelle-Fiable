@@ -167,6 +167,8 @@ export function compteEn(n = 0, couleur) {
 // Petits textes dynamiques.
 export const MOTS = {
   fr: {
+    titre_onglet: "Parcelle Fiable — vérifiez un papier de terrain avant de payer (Mali) · DÉMO",
+    conversation: "Conversation avec le conseiller",
     verdict: { ROUGE: "ROUGE — ne payez pas", ORANGE: "ORANGE — vérifiez d'abord", VERT: "VERT — forme correcte, vérifiez quand même" },
     article: "Article", source: "Source", citation: "Citation", decide_par: "Décidé par le code (règles v",
     avis_code: "Arguments préparés par le code (sans IA)", avis_ia: "Avis de l'agent IA",
@@ -254,6 +256,8 @@ export const MOTS = {
     garde_bloque: "Ce texte tentait de dicter le verdict ou de faire payer ailleurs. Il n'a rien changé, sauf le feu : ROUGE.",
   },
   en: {
+    titre_onglet: "Parcelle Fiable — check a land paper before you pay (Mali) · DEMO",
+    conversation: "Conversation with the adviser",
     verdict: { ROUGE: "RED — do not pay", ORANGE: "ORANGE — check first", VERT: "GREEN — correct form, still check" },
     article: "Article", source: "Source", citation: "Quote", decide_par: "Decided by code (rules v",
     avis_code: "Arguments prepared by the code (no AI)", avis_ia: "AI agent's view",

@@ -13,7 +13,7 @@ const RULESET = {
   "attribution": "Parcelle Fiable — Pascal N'teundjeu (PasKing2004), https://github.com/PasKing2004/Parcelle-Fiable",
   "disclaimer": {
     "fr": "Ces règles aident à repérer des signaux d'alerte avant l'achat d'un terrain. Ce n'est pas un avis juridique. La décision finale revient à un notaire et aux services des Domaines et du Cadastre.",
-    "en": "These rules help spot warning signs before buying land. This is not legal advice. The final decision belongs to a notary and to the Domaines et Cadastre offices."
+    "en": "These rules help spot warning signs before buying land. This is not legal advice. The final decision belongs to a notary and to the Land Registry."
   },
   "scope": "Terrains urbains à usage d'habitation, District de Bamako et cercle de Kati (Mali).",
   "cutoff_date": "2020-12-24",
@@ -122,7 +122,7 @@ const RULESET = {
   "checklist_items": {
     "C_REQUISITION": {
       "fr": "Faire faire une réquisition de vérification au Bureau des Domaines et du Cadastre du lieu (Bamako ou Kati). Coût indiqué : environ 5 000 FCFA, délai : 2 jours au plus. Selon la fiche officielle, seul le propriétaire, son mandataire ou un notaire peut la demander : exigez-la du vendeur ou passez par un notaire.",
-      "en": "Have a verification request (réquisition) filed at the local Domaines et Cadastre office (Bamako or Kati). Stated cost: about 5,000 FCFA, at most 2 days. According to the official guide, only the owner, their agent or a notary can file it: require it from the seller or go through a notary.",
+      "en": "Have a verification request (réquisition) filed at the local Land Registry office (Bamako or Kati). Stated cost: about 5,000 FCFA, at most 2 days. According to the official guide, only the owner, their agent or a notary can file it: require it from the seller or go through a notary.",
       "source": "FICHE_VERIFICATION"
     },
     "C_ETAT_CHARGES": {
@@ -142,7 +142,7 @@ const RULESET = {
     },
     "C_NE_RIEN_PAYER": {
       "fr": "Ne rien payer (ni acompte, ni « frais de dossier ») avant la réponse des Domaines.",
-      "en": "Pay nothing (no deposit, no 'file fees') before the Domaines answer.",
+      "en": "Pay nothing (no deposit, no 'file fees') before the Land Registry answers.",
       "source": "ACI_2026"
     },
     "C_ORIGINAL": {
@@ -363,7 +363,7 @@ const RULESET = {
       },
       "explanation": {
         "fr": "Les Domaines le disent clairement : une lettre de notification ne tient jamais lieu de titre de propriété. Des notifications et des permis faux circulent (90 cachets saisis à Niamakoro en 2023). Ne payez rien sur cette seule base.",
-        "en": "The Domaines office is explicit: a notification letter never stands as a title of ownership. Fake notifications and permits circulate. Pay nothing on that basis alone."
+        "en": "The Land Registry is explicit: a notification letter never stands as a title of ownership. Fake notifications and permits circulate. Pay nothing on that basis alone."
       },
       "article": "DNDC — gestion du domaine privé des collectivités ; Ordonnance n°2020-014, art. 56",
       "quote": "En aucun cas, la lettre de notification ne saurait tenir lieu de titre de propriété.",
@@ -385,7 +385,7 @@ const RULESET = {
       "category": "droit",
       "title": {
         "fr": "Pas encore de réquisition aux Domaines",
-        "en": "No verification request at the Domaines yet"
+        "en": "No verification request at the Land Registry yet"
       },
       "severity": "ORANGE",
       "condition": {
@@ -398,7 +398,7 @@ const RULESET = {
       },
       "explanation": {
         "fr": "Personne ne peut confirmer un titre en ligne : aucun registre foncier public n'est consultable. La seule vérification officielle est la réquisition au Bureau des Domaines et du Cadastre (environ 5 000 FCFA, 2 jours au plus). La réponse donne le propriétaire, la superficie, les limites et les charges éventuelles.",
-        "en": "No one can confirm a title online: there is no public land registry to consult. The only official check is a request at the Domaines et Cadastre office (about 5,000 FCFA, at most 2 days). The answer gives owner, area, boundaries and any charges."
+        "en": "No one can confirm a title online: there is no public land registry to consult. The only official check is a request at the Land Registry office (about 5,000 FCFA, at most 2 days). The answer gives owner, area, boundaries and any charges."
       },
       "article": "Ordonnance n°2020-014, art. 190 ; fiche officielle « Vérification des titres de propriété »",
       "quote": "Toute personne, en se conformant aux règles ci-après fixées, peut obtenir communication des renseignements consignés aux livres fonciers",
@@ -436,7 +436,7 @@ const RULESET = {
       },
       "explanation": {
         "fr": "Sans titre foncier, la même parcelle peut avoir été attribuée à plusieurs personnes : plus de 12 000 doubles attributions à Bamako (2009), encore des cas à Kati en 2025. Chacun a un papier « officiel ». Seule la réquisition aux Domaines tranche.",
-        "en": "Without a land title the same plot may have been allocated to several people: more than 12,000 double allocations in Bamako (2009), and cases in Kati in 2025. Each holds an 'official' paper. Only the Domaines check settles it."
+        "en": "Without a land title the same plot may have been allocated to several people: more than 12,000 double allocations in Bamako (2009), and cases in Kati in 2025. Each holds an 'official' paper. Only the Land Registry check settles it."
       },
       "article": "Ordonnance n°2020-014, art. 56 ; art. 246 (conventions ou notifications multiples sur une même parcelle)",
       "quote": "aura délivré plusieurs conventions de vente, ou notifications de recasement à différentes personnes sur une même parcelle",
@@ -696,7 +696,7 @@ const RULESET = {
       },
       "explanation": {
         "fr": "Un vendeur honnête accepte d'attendre 2 jours la réponse des Domaines. Une avance réclamée avant est le schéma des faux sites et des démarcheurs : une fois l'argent parti, il ne revient pas.",
-        "en": "An honest seller can wait 2 days for the Domaines answer. A deposit demanded before that is the pattern of fake sites and brokers: once the money is gone, it does not come back."
+        "en": "An honest seller can wait 2 days for the Land Registry answer. A deposit demanded before that is the pattern of fake sites and brokers: once the money is gone, it does not come back."
       },
       "article": "Communiqué ACI-SA (L'Essor, 16/09/2026) ; fiche « Vérification des titres de propriété »",
       "quote": "ne demande jamais à ses clients d'effectuer des paiements par Orange Money, Mobile Money ou sur des numéros personnels",

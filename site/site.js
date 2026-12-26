@@ -8,6 +8,7 @@
 // - the title number from the page's private field travels only as sly_data
 //   (titre_foncier_no), and any title number typed in the chat is masked before sending.
 import { App } from "./js/app.js";
+import { PARTENAIRES } from "./js/partners.config.js";
 import { partnerTextFromTrace } from "./js/partner-guard.js";
 import { redactTitreNumbers } from "./engine/llm-guard.js";
 import { MOTS } from "./js/i18n.js";
@@ -52,6 +53,7 @@ export class AssistantMount {
     App.page.onLangue((lang) => {
       AssistantMount.showStatus(AssistantMount.status);
       AssistantMount.language?.setLangue(lang);
+      document.querySelector("#agent-app #ns-msgs[role=region]")?.setAttribute("aria-label", MOTS[lang === "en" ? "en" : "fr"].conversation);
     });
     // Si le runtime ne répond pas, un seul état final, sans message qui traîne.
     const timer = setTimeout(() => {
@@ -120,6 +122,7 @@ export class AssistantMount {
       besoinCle: needsKey,
       description: description,
       salutationFr: AssistantMount.GREETING,
+      nomsEn: Object.fromEntries(PARTENAIRES.filter((p) => p.libelle && p.libelle_en).map((p) => [p.libelle, p.libelle_en])),
     });
     AssistantMount.language.demarrer();
     // The conversation scrolls: a keyboard user must be able to reach it (axe:
@@ -128,7 +131,7 @@ export class AssistantMount {
     if (msgs && !msgs.hasAttribute("tabindex")) {
       msgs.tabIndex = 0;
       msgs.setAttribute("role", "region");
-      msgs.setAttribute("aria-label", App.page.lang === "en" ? "Conversation with the adviser" : "Conversation avec le conseiller");
+      msgs.setAttribute("aria-label", MOTS[App.page.lang === "en" ? "en" : "fr"].conversation);
     }
   }
 
