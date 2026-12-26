@@ -1020,3 +1020,85 @@ test("sons : clic = petite lame de balafon ; chaque case cochée monte la gamme,
   assert.match(appJs2, /this\.sons\.jouer\(signalCoche\(app\.coches\.size, box\.checked\)\)/);
 });
 
+
+// ------------------------------------------------------------------ bugs de course (26/12)
+
+const FAITS_VERTS = { type_document: "titre_foncier", date_document: "2015", signataire: "domaines", original_vu: true, vendeur_est_titulaire: true, requisition_faite: true, paiement_mode: "compte_notaire", avance_avant_verification: false, cours_eau_type: "aucun", charges_signalees: false, voisins_autre_proprietaire: false };
+const attendre = (cond) => new Promise((ok) => { const t = () => (cond() ? ok() : setTimeout(t, 1)); t(); });
+
+test("bug a : double Sceller — un seul scellage à la fois, bouton désactivé pendant le calcul de l'empreinte", async () => {
+  const vus = [];
+  const app = new App({ dom: { rendre: (a) => vus.push(a.scellageEnCours) } });
+  app.verifier(FAITS_VERTS);
+  const [s1, s2] = await Promise.all([app.sceller(), app.sceller()]);
+  assert.equal(s1.ok, true);
+  assert.equal(s2.ok, false);
+  assert.match(s2.reason, /déjà en cours/);
+  assert.ok(vus.includes(true), "un rendu montre le scellage en cours");
+  assert.equal(app.scellageEnCours, false);
+  assert.equal(await App.verifierRecu(app.recu), true);
+  assert.equal((await app.sceller()).ok, false);
+  // La page : bouton désactivé pendant le calcul, et un seul dialogue de scellage à la fois.
+  const src = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(src, /"bouton-sceller"\)\.disabled = [^;]*app\.scellageEnCours/);
+  assert.match(src, /if \(this\.dialogueScellage\) return;/);
+});
+
+test("bug b : « Nouveau dossier » pendant une consultation — la réponse tardive du piège est ignorée", async () => {
+  const donnees = await readJson(path.join(DIST, "partners/piege/donnees-demo.json"));
+  // 1. Pendant le téléchargement.
+  let livrer;
+  const app = new App({ demanderAccord: async () => "allow", fetcher: () => new Promise((ok) => { livrer = () => ok({ ok: true, json: async () => donnees }); }) });
+  app.verifier(FAITS_VERTS);
+  const enCours = app.consulterPartenaire("piege");
+  await attendre(() => livrer);
+  app.nouveauDossier();
+  app.verifier(FAITS_VERTS);
+  livrer();
+  const res = await enCours;
+  assert.equal(res.ok, false);
+  assert.equal(res.ignore, true);
+  const st = app.getState();
+  assert.equal(st.resultat.verdict, "VERT");
+  assert.ok(!st.resultat.constats.some((c) => c.rule === "PS-SEC-01"));
+  assert.equal(st.partenaires.find((p) => p.id === "piege").bloque, false);
+  assert.equal(st.consentements.length, 0, "l'accord de l'ancien dossier est effacé avec lui");
+  // 2. Pendant la carte d'accord : l'accord tardif n'est pas journalisé dans le nouveau dossier.
+  let accorder;
+  const app2 = new App({ demanderAccord: () => new Promise((ok) => { accorder = ok; }), fetcher: async () => ({ ok: true, json: async () => donnees }) });
+  app2.verifier(FAITS_VERTS);
+  const p2 = app2.consulterPartenaire("piege");
+  await attendre(() => accorder);
+  app2.nouveauDossier();
+  accorder("allow");
+  assert.equal((await p2).ignore, true);
+  assert.equal(app2.getState().consentements.length, 0);
+  assert.equal(app2.enAttente, null);
+});
+
+test("bug c : Sceller pendant une consultation en attente est refusé (FR/EN)", async () => {
+  let accorder, livrer;
+  const app = new App({
+    demanderAccord: () => new Promise((ok) => { accorder = ok; }),
+    fetcher: () => new Promise((ok) => { livrer = () => ok({ ok: true, json: async () => ({}) }); }),
+  });
+  app.verifier(FAITS_VERTS);
+  const p = app.consulterPartenaire("notaire");
+  await attendre(() => accorder);
+  // Carte d'accord ouverte.
+  let s = await app.sceller();
+  assert.equal(s.ok, false);
+  assert.equal(s.reason, "Attendez la réponse du partenaire avant de sceller.");
+  assert.equal(app.verifierScellage().ok, false);
+  accorder("allow");
+  await attendre(() => livrer);
+  // Réponse du partenaire pas encore arrivée, en anglais.
+  app.setLangue("en");
+  s = await app.sceller();
+  assert.equal(s.ok, false);
+  assert.equal(s.reason, "Wait for the partner's reply before sealing.");
+  assert.equal(app.recu, null);
+  livrer();
+  await p;
+  assert.equal((await app.sceller()).ok, true);
+});

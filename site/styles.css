@@ -290,7 +290,7 @@ details.sous[open] { padding-bottom: 12px; }
 .prog-tete h3 { margin: 0; }
 .prog-compte { font: 500 var(--t14)/1 var(--mono); color: var(--marque); }
 .prog-barre { height: 8px; border-radius: var(--rond); background: var(--fond); border: 1px solid var(--filet); overflow: hidden; margin-top: 8px; }
-.prog-barre span { display: block; height: 100%; width: 0; background: var(--marque); border-radius: var(--rond); transition: width .5s var(--fort-mvt); }
+.prog-barre span { display: block; height: 100%; width: 100%; background: var(--marque); border-radius: var(--rond); transform: translateX(-100%); transition: transform .5s var(--fort-mvt); }
 .pret { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r12); background: var(--vert-fond); color: var(--vert); font-weight: 600; font-size: var(--t14); animation: monte .5s var(--fort-mvt) both; }
 .pret::before { content: "✓ "; }
 .pret-rouge { background: var(--rouge-fond); color: var(--rouge); } .pret-rouge::before { content: "✕ "; }
@@ -320,8 +320,10 @@ body.scelle #bouton-sceller { display: none; }
 .cachet { flex: none; animation: cachet .55s cubic-bezier(.3,.7,.4,1) both; filter: drop-shadow(0 4px 6px rgba(11,74,56,.25)); }
 /* Le sceau s'imprime : il descend, s'écrase un peu, se relève ; l'encre éclaire le reçu. */
 @keyframes cachet { 0% { transform: scale(1.5) rotate(-24deg); opacity: 0; } 55% { transform: scale(.92) rotate(3deg); opacity: 1; } 78% { transform: scale(1.03) rotate(-1deg); } 100% { transform: none; opacity: 1; } }
-.recu:not([hidden]) { animation: encre-recu .9s ease-out .25s both; }
-@keyframes encre-recu { from { box-shadow: 0 0 0 0 rgba(245,194,107,.55); } to { box-shadow: 0 0 0 18px rgba(245,194,107,0); } }
+/* L'encre qui s'étale autour du reçu : un anneau qui grandit et s'efface (transform + opacity, pas de box-shadow animée). */
+.recu { position: relative; }
+.recu:not([hidden])::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 3px rgba(245,194,107,.55); pointer-events: none; opacity: 0; animation: encre-recu .9s ease-out .25s both; }
+@keyframes encre-recu { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.04, 1.08); } }
 .recu-corps { min-width: 0; flex: 1; }
 .recu .recu-titre { font-size: var(--t20); margin: 0; font-family: var(--serif); font-weight: 600; }
 .recu-heure { font: 500 var(--t12)/1.5 var(--mono); color: var(--doux); }
@@ -386,7 +388,7 @@ body > dialog .dialogue-actions button { margin: 0; width: 100%; }
   *, *::before, *::after { animation-duration: .12s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; scroll-behavior: auto !important; }
   button.principal::after { display: none; }
   button:hover:not(:disabled) { transform: none; }
-  .tampon, .tampon.tombe, .cachet, .recu:not([hidden]), nav.etapes a.vient-coche .num, nav.etapes a.vient-coche .num::after, .liste-options { animation: none; }
+  .tampon, .tampon.tombe, .cachet, .recu:not([hidden]), .recu:not([hidden])::after, nav.etapes a.vient-coche .num, nav.etapes a.vient-coche .num::after, .liste-options { animation: none; }
 }
 
 @media print {

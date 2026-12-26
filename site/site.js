@@ -412,6 +412,14 @@ export class AssistantMount {
 }
 
 // Boot only in a browser. Node tests import this file to check the dialog's words.
+// The runtime (about 450 KB of modules) boots once the page has loaded and the phone is
+// idle, so the form and the code's verdict (no AI) answer first on a slow phone.
 if (typeof window !== "undefined") {
-  await AssistantMount.start();
+  const bootWhenIdle = () => {
+    const go = () => AssistantMount.start();
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(go, { timeout: 2000 });
+    else window.setTimeout(go, 200);
+  };
+  if (document.readyState === "complete") bootWhenIdle();
+  else window.addEventListener("load", bootWhenIdle, { once: true });
 }

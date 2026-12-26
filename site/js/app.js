@@ -71,6 +71,8 @@ export class App {
     this.recu = null;
     this.chrono = null; // durées réelles mesurées pendant la vérification (frise de la page)
     this.enAttente = null; // partenaire dont la carte de consentement est ouverte
+    this.dossier = 0; // numéro du dossier : « Nouveau dossier » l'incrémente (réponses tardives ignorées)
+    this.scellageEnCours = false; // empreinte SHA-256 en cours de calcul : pas de 2e scellage
     this.ecouteurs = new Set();
     this.ecouteursLangue = new Set();
     this.demanderAccord = demanderAccord; // async (carte) => "allow" | "decline"
@@ -254,6 +256,8 @@ export class App {
     const fr = this.lang !== "en";
     if (this.recu) return { ok: false, reason: fr ? "Ce dossier est déjà scellé. Commencez un nouveau dossier pour vérifier un autre papier." : "This file is already sealed. Start a new file to check another paper." };
     if (!r) return { ok: false, reason: fr ? "Rien à sceller : vérifiez d'abord le papier (formulaire ou conseiller)." : "Nothing to seal: check the paper first." };
+    if (this.scellageEnCours) return { ok: false, reason: fr ? "Scellage déjà en cours…" : "Sealing already in progress…" };
+    if (this.consultationEnCours()) return { ok: false, reason: fr ? "Attendez la réponse du partenaire avant de sceller." : "Wait for the partner's reply before sealing." };
     const contactes = PARTENAIRES.filter((p) => this.partenaires[p.id].statut === "contacte").map((p) => (fr ? p.libelle : p.libelle_en));
     const M = MOTS[this.lang];
     const av = this.avancement();
@@ -405,6 +409,11 @@ export class App {
     return { suspicious: ecran.suspicious, reasons: ecran.reasons };
   }
 
+  /** Vrai quand une carte d'accord est ouverte ou qu'un partenaire n'a pas encore répondu. */
+  consultationEnCours() {
+    return Boolean(this.enAttente) || Object.values(this.partenaires).some((e) => e.enCours);
+  }
+
   /** Mode sans IA : la page consulte elle-même un partenaire, après sa carte de consentement. */
   async consulterPartenaire(id) {
     const p = PARTENAIRES.find((x) => x.id === id);
@@ -412,6 +421,11 @@ export class App {
     const refus = this._refusSiScelle();
     if (refus) return refus;
     const etat0 = this.partenaires[p.id];
+    // Numéro du dossier relu après chaque attente : si le visiteur a commencé un nouveau
+    // dossier entre-temps, la réponse tardive (même celle du piège) est ignorée.
+    const dossier = this.dossier;
+    const perime = () => this.dossier !== dossier;
+    const ignoree = () => ({ ok: false, ignore: true, reason: this.lang === "en" ? "Reply ignored: a new file was started meanwhile." : "Réponse ignorée : un nouveau dossier a été commencé entre-temps." });
     // Domaines sans numéro de titre : il n'y a rien à comparer au registre. La page le dit
     // tout de suite (c'est un signal d'alerte), sans carte de consentement ni requête.
     const dom = id === "domaines" ? this.etatDomaines() : null;
@@ -430,8 +444,9 @@ export class App {
     try {
       decision = this.demanderAccord ? await this.demanderAccord(carte) : "decline";
     } finally {
-      this.enAttente = null;
+      if (!perime() && this.enAttente === p.id) this.enAttente = null;
     }
+    if (perime()) return ignoree();
     this.noterConsentement({ origine: p.host, libelle: this.lang === "en" ? p.libelle_en : p.libelle, but: carte.but, decision, canal: "page" });
     if (decision === "decline") return { ok: false, reason: "Le visiteur a refusé : rien n'a été envoyé." };
     const etat = this.partenaires[p.id];
@@ -442,9 +457,12 @@ export class App {
     this.rendre();
     try {
       const res = await this.fetcher(p.donnees);
+      if (perime()) return ignoree();
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = await res.json();
+      if (perime()) return ignoree();
     } catch (err) {
+      if (perime()) return ignoree();
       etat.enCours = false;
       etat.texte = this.lang === "en" ? `Partner unreachable (${err.message}). It may not be online yet.` : `Partenaire injoignable (${err.message}). Il n'est peut-être pas encore en ligne.`;
       etat.alerte = false;
@@ -452,6 +470,7 @@ export class App {
       return { ok: false, reason: etat.texte };
     }
     const empreinte = id === "domaines" && this.titrePrive ? await empreinteTf(this.titrePrive) : null;
+    if (perime()) return ignoree();
     const lu = PartnerClient.interpreter(id, data, { facts: this.faits, empreinte, lang: this.lang });
     etat.enCours = false;
     // Tout texte venu d'un partenaire passe par la garde du code avant d'être affiché.
@@ -468,6 +487,18 @@ export class App {
   async sceller() {
     const check = this.verifierScellage();
     if (!check.ok) return check;
+    this.scellageEnCours = true;
+    this.rendre(); // le bouton « Sceller » se désactive pendant le calcul
+    try {
+      return await this._sceller();
+    } finally {
+      this.scellageEnCours = false;
+      this.rendre();
+    }
+  }
+
+  async _sceller() {
+    const dossier = this.dossier;
     const r = this.resultat();
     const tS = globalThis.performance?.now?.() ?? Date.now();
     let chaine = await sha256Hex("parcelle-sure-recu-v1");
@@ -495,6 +526,7 @@ export class App {
       avertissement: RULESET.disclaimer[this.lang],
     };
     const sha256 = await sha256Hex(JSON.stringify(corps));
+    if (this.dossier !== dossier) return { ok: false, reason: this.lang === "en" ? "A new file was started: nothing was sealed." : "Un nouveau dossier a été commencé : rien n'a été scellé." };
     this.recu = Object.freeze({ ...corps, sha256 });
     if (this.chrono) this.chrono.sceller_ms = (globalThis.performance?.now?.() ?? Date.now()) - tS;
     this.version++;
@@ -520,6 +552,7 @@ export class App {
     this.recu = null;
     this.chrono = null;
     this.enAttente = null;
+    this.dossier++;
     this.version++;
     this.rendre();
     return { ok: true };
@@ -547,9 +580,12 @@ export class App {
       const apres = this.resultat()?.checklist.map((c) => c.text || c.label || c.id) || [];
       this.coches = new Set(pos.map((i) => apres[i]).filter(Boolean));
     }
-    this.dom?.appliquerTextes();
-    this.rendre();
-    for (const f of this.ecouteursLangue) f(this.lang);
+    const changer = () => {
+      this.dom?.appliquerTextes();
+      this.rendre();
+      for (const f of this.ecouteursLangue) f(this.lang);
+    };
+    if (this.dom?.lot) this.dom.lot(changer); else changer();
   }
 
   /** Prévenir (ex. le conseiller IA) quand la page change de langue. */
@@ -587,9 +623,12 @@ export function heureLocale(iso, lang = "fr", avecDate = false) {
   const h = new Date(iso);
   if (Number.isNaN(h.getTime())) return "";
   const loc = lang === "en" ? "en-GB" : "fr-FR";
-  const heure = h.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  return avecDate ? `${h.toLocaleDateString(loc)} ${heure}` : heure;
+  // Formateurs créés une fois (Intl est coûteux sur un petit téléphone), même résultat que toLocale*String.
+  const f = (FORMATS[loc] ||= { heure: new Intl.DateTimeFormat(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" }), date: new Intl.DateTimeFormat(loc) });
+  const heure = f.heure.format(h);
+  return avecDate ? `${f.date.format(h)} ${heure}` : heure;
 }
+const FORMATS = {};
 
 /** Vue de la page : 4 étapes (papier, résultat, partenaires, avant de payer) + conseiller. */
 export class PageView {
@@ -627,8 +666,8 @@ export class PageView {
     form.addEventListener("keydown", (e) => { if (e.key === "Enter") this.sons.geste(e); });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      this.cacherNote("note-exemple");
-      const res = app.verifier(this.lireFormulaire());
+      // L'ancre est remise avant le défilement vers le résultat, jamais pendant.
+      const res = this.lot(() => { this.cacherNote("note-exemple"); return app.verifier(this.lireFormulaire()); });
       if (res && res.ok) {
         this.sons.jouer("verifier");
         this.montrerResultat();
@@ -648,7 +687,7 @@ export class PageView {
     form.addEventListener("input", changement);
     form.addEventListener("change", changement);
     for (const id of Object.keys(EXEMPLES)) {
-      this.$(id)?.addEventListener("click", () => {
+      this.$(id)?.addEventListener("click", () => this.lot(() => {
         // Un exemple remplit seulement le formulaire : le résultat reste vide jusqu'au clic sur « Vérifier ».
         this.remplir(EXEMPLES[id]);
         // « Titre foncier vérifié » apporte son numéro de démo (champ privé) pour montrer la
@@ -666,18 +705,20 @@ export class PageView {
         note.textContent = MOTS[app.lang].note_exemple(this.$(id).textContent);
         note.hidden = false;
         this.$("bouton-verifier")?.focus?.({ preventScroll: true });
-      });
+      }));
     }
     this.$("titre-prive").addEventListener("input", (e) => app.setTitrePrive(e.target.value));
     this.$("bouton-sceller").addEventListener("click", (e) => { this.sons.geste(e); this.scellerDepuisPage(); });
     this.$("bouton-nouveau").addEventListener("click", () => {
       const titre = this.$("titre-prive");
-      form.reset();
-      if (titre) app.setTitrePrive("");
-      this.cacherNote("note-exemple");
-      this.formModifie = false;
-      app.nouveauDossier();
-      this.majCompteurs();
+      this.lot(() => {
+        form.reset();
+        if (titre) app.setTitrePrive("");
+        this.cacherNote("note-exemple");
+        this.formModifie = false;
+        app.nouveauDossier();
+        this.majCompteurs();
+      });
       this.etapeActive("etape-1");
       this.$("etape-1")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     });
@@ -704,6 +745,9 @@ export class PageView {
     app.preparerRequisition({});
     this.majCompteurs();
     app.rendre();
+    // Préparer au repos les formateurs d'heure (le premier appel à Intl coûte cher sur un petit téléphone).
+    const w = this.doc.defaultView;
+    if (typeof w?.requestIdleCallback === "function") w.requestIdleCallback(() => { for (const l of ["fr", "en"]) heureLocale(new Date().toISOString(), l, true); });
   }
 
   cacherNote(id) {
@@ -725,9 +769,10 @@ export class PageView {
     const feu = this.$("feu");
     if (!feu) return;
     const bloc = this.$("feu-bloc") || feu;
-    bloc.classList.remove("apparait");
-    void bloc.offsetWidth; // relance l'animation
-    bloc.classList.add("apparait");
+    // Relance l'animation sans forcer une mise en page de toute la page (pas de offsetWidth).
+    if (bloc.classList.contains("apparait") && typeof bloc.getAnimations === "function") {
+      for (const a of bloc.getAnimations({ subtree: true })) { a.cancel(); a.play(); }
+    } else bloc.classList.add("apparait");
     const reduit = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     // Le signal du verdict tombe avec le feu qui s'allume (vibration courte pour ROUGE).
     const signal = { ROUGE: "rouge", ORANGE: "orange", VERT: "vert" }[this.app.resultat()?.verdict];
@@ -910,12 +955,20 @@ export class PageView {
 
   async scellerDepuisPage() {
     const app = this.app;
+    if (this.dialogueScellage) return; // un seul dialogue de scellage à la fois
     const check = app.verifierScellage();
     if (!check.ok) { this.$("etat-sceau").textContent = check.reason; return; }
     const M = MOTS[app.lang];
-    const ok = await ouvrirDialogue(this.doc, { titre: M.sceller_titre, phrase: M.sceller_phrase, alerte: check.avertissement, details: check.details, oui: M.sceller_oui, non: M.sceller_non });
+    this.dialogueScellage = true;
+    let ok;
+    try {
+      ok = await ouvrirDialogue(this.doc, { titre: M.sceller_titre, phrase: M.sceller_phrase, alerte: check.avertissement, details: check.details, oui: M.sceller_oui, non: M.sceller_non });
+    } finally {
+      this.dialogueScellage = false;
+    }
     if (ok) {
-      await app.sceller();
+      const res = await app.sceller();
+      if (!res.ok) this.$("etat-sceau").textContent = res.reason;
       if (app.recu) this.sons.jouer("scelle");
     }
   }
@@ -957,7 +1010,53 @@ export class PageView {
     if (el) el.textContent = texte;
   }
 
+  /**
+   * Ce que la personne lit (l'élément à 40 % de la hauteur de l'écran, par son id) et sa
+   * position : rendre() reconstruit des listes au-dessus (constats, partenaires), ce qui
+   * ferait sauter la page quand une réponse arrive. garderAncre() la remet en place.
+   */
+  ancreDeLecture() {
+    const w = this.doc.defaultView;
+    if (!w || !(w.scrollY > 0) || typeof this.doc.elementFromPoint !== "function") return null;
+    let n = this.doc.elementFromPoint((w.innerWidth || 390) / 2, (w.innerHeight || 800) * 0.4);
+    const main = this.doc.querySelector("main");
+    while (n && n !== main && !n.id) n = n.parentElement;
+    if (!n || n === main || !main?.contains(n)) return null;
+    return { id: n.id, haut: n.getBoundingClientRect().top };
+  }
+
+  garderAncre(ancre) {
+    const n = ancre && this.$(ancre.id);
+    if (!n || n.closest("[hidden]")) return;
+    const dy = n.getBoundingClientRect().top - ancre.haut;
+    if (Math.abs(dy) >= 1) this.doc.defaultView.scrollBy(0, dy);
+  }
+
   rendre(app) {
+    // L'ancre est lue au premier rendu d'une suite de rendus, puis remise une seule fois,
+    // juste avant que le navigateur dessine (micro-tâche) : une seule mise en page forcée.
+    if (this.ancreFixe === undefined && !this.ancrePrevue) {
+      const ancre = this.ancreDeLecture();
+      if (ancre) {
+        this.ancrePrevue = true;
+        globalThis.queueMicrotask(() => { this.ancrePrevue = false; this.garderAncre(ancre); });
+      }
+    }
+    this.rendreTout(app);
+  }
+
+  /**
+   * Plusieurs changements d'un coup (langue, exemple, nouveau dossier) : l'ancre est lue une
+   * fois avant, quand la mise en page est propre, et remise une fois après.
+   */
+  lot(fn) {
+    if (this.ancreFixe !== undefined) return fn();
+    const ancre = this.ancreDeLecture();
+    this.ancreFixe = ancre;
+    try { return fn(); } finally { this.ancreFixe = undefined; this.garderAncre(ancre); }
+  }
+
+  rendreTout(app) {
     const d = this.doc;
     const L = app.lang;
     const M = MOTS[L];
@@ -1080,6 +1179,7 @@ export class PageView {
       const dom = p.id === "domaines" && !app.recu ? app.etatDomaines() : null;
       if (!etat.bloque) this.tamponsVus.delete(p.id);
       const card = el("article", `partenaire${etat.bloque ? " bloque" : etat.alerte || dom ? " alerte" : ""} p-${etat.statut}${attend ? " attend" : ""}${enCours ? " en-cours" : ""}`);
+      card.id = `p-carte-${p.id}`;
       card.setAttribute("aria-labelledby", `p-titre-${p.id}`);
       const tete = el("div", "partenaire-tete");
       const h = el("h3", "", L === "en" ? p.libelle_en : p.libelle);
@@ -1160,7 +1260,7 @@ export class PageView {
       j.append(li);
     }
     // Sceau
-    this.$("bouton-sceller").disabled = !r || Boolean(app.recu);
+    this.$("bouton-sceller").disabled = !r || Boolean(app.recu) || app.scellageEnCours;
     const recu = this.$("recu");
     const avant = !recu.hidden;
     recu.hidden = !app.recu;
@@ -1246,7 +1346,8 @@ export class PageView {
     const n = r ? r.checklist.filter((c) => app.coches.has(c.text || c.label || c.id)).length : 0;
     const pct = total ? Math.round((n / total) * 100) : 0;
     this.$("prog-compte").textContent = M.progression(n, total);
-    this.$("prog-rempli").style.width = `${pct}%`;
+    // La barre glisse (transform, sur le compositeur) au lieu de changer de largeur (mise en page).
+    this.$("prog-rempli").style.transform = `translateX(${pct - 100}%)`;
     this.$("prog-barre").setAttribute("aria-valuenow", String(pct));
     const pret = this.$("pret-notaire");
     const fini = total > 0 && n === total;

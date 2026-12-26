@@ -1,20 +1,10 @@
-// L'identité sonore de Parcelle Fiable : un guichet foncier de Bamako, pas des bips.
-// Tout est synthétisé en Web Audio (aucun fichier son), d'après des instruments mandingues :
-// - le BALAFON : lame de bois frappée (partiels inharmoniques ≈ 1 ; 3,9 ; 9,2 × f, les aigus
-//   s'éteignent plus vite) et le grésillement du mirliton des calebasses (toile d'araignée),
-//   sur la gamme pentatonique Do Ré Mi Sol La ;
-// - la KORA : une corde pincée (Karplus-Strong) pour l'accord et le sceau ;
-// - le DJEMBÉ : la basse qui chute (ROUGE) et le « slap » claqué (BLOQUÉ) ;
-// - la plus petite lame du balafon pour le simple clic, et la gamme qui monte à chaque case cochée ;
-// - le TAMPON du guichet des Domaines frappé sur le bureau en bois (BLOQUÉ, scellé).
-//
-// Règles tenues par ce module :
-// - JAMAIS de son sans un geste réel (event.isTrusted) dans les 10 secondes : ce que fait le
-//   conseiller IA ou un outil automatique seul reste muet ; rien au survol ni à la frappe ;
-// - chaque signal ≤ 0,6 s ; un limiteur évite toute saturation ;
-// - bouton 🔊/🔇 mémorisé dans ce navigateur (localStorage « pf-son ») ;
-// - vibration courte seulement si le mouvement n'est pas réduit (prefers-reduced-motion).
-// Les annonces pour lecteurs d'écran restent celles de la page (aria-live).
+// Identité sonore de Parcelle Fiable : un guichet foncier de Bamako, pas des bips. Tout est
+// synthétisé en Web Audio (aucun fichier) d'après des instruments mandingues : BALAFON (lame
+// frappée, partiels ≈ 1 ; 3,9 ; 9,2 × f, mirliton des calebasses ; gamme Do Ré Mi Sol La),
+// KORA (corde pincée, Karplus-Strong), DJEMBÉ (basse qui chute, slap), TAMPON du guichet.
+// Règles : JAMAIS de son sans geste réel (isTrusted) dans les 10 s (le conseiller IA reste
+// muet) ; signal ≤ 0,6 s sous limiteur ; bouton 🔊/🔇 mémorisé (« pf-son ») ; pas de
+// vibration si mouvement réduit. Les annonces aria-live restent celles de la page.
 
 export const CLE_STOCKAGE = "pf-son";
 export const DELAI_GESTE_MS = 10000;
@@ -74,7 +64,7 @@ export function dureePartition(notes) {
 const PI2 = 2 * Math.PI;
 
 export class Sons {
-  /** :param options: { win: la fenêtre (globalThis par défaut), stockage: localStorage }. */
+  /** options : { win (globalThis par défaut), stockage (localStorage) }. */
   constructor({ win = globalThis, stockage = null } = {}) {
     this.win = win;
     try { this.stockage = stockage ?? win.localStorage ?? null; } catch { this.stockage = null; }
@@ -95,15 +85,15 @@ export class Sons {
     return this.actif;
   }
 
-  /** Dans le gestionnaire d'un geste ; un événement de script (isTrusted false) n'ouvre rien. */
+  /** Dans un geste ; un événement de script (isTrusted false) n'ouvre rien. */
   geste(evenement) {
     if (!evenement || evenement.isTrusted !== true) return false;
     this.dernierGeste = this.maintenant();
-    // Le contexte audio naît (ou reprend) pendant le geste, comme l'exigent les navigateurs.
+    // Le contexte audio naît (ou reprend) pendant le geste, comme l'exige le navigateur.
     if (this.actif) {
       try {
         const AC = this.win.AudioContext || this.win.webkitAudioContext;
-        if (!this.ctx && AC) this.ctx = new AC();
+        if (!this.ctx && AC) { this.ctx = new AC(); this.prechauffer(); }
         if (this.ctx?.state === "suspended") this.ctx.resume?.();
       } catch { this.ctx = null; }
     }
@@ -114,7 +104,7 @@ export class Sons {
 
   mouvementReduit() { return Boolean(this.win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches); }
 
-  /** Joue un signal, seulement si le son est actif et qu'un geste réel vient d'avoir lieu. */
+  /** Joue un signal si le son est actif et qu'un geste réel vient d'avoir lieu. */
   jouer(nom) {
     const s = SIGNAUX[nom];
     if (!s || !this.actif || !this.gesteRecent()) return false;
@@ -126,7 +116,7 @@ export class Sons {
     return true;
   }
 
-  /** Écrit un signal dans un contexte audio (temps réel ou OfflineAudioContext pour les tests). */
+  /** Écrit un signal dans un contexte audio (réel, ou OfflineAudioContext pour les tests). */
   programmer(ctx, nom, t0 = 0) {
     const sortie = ctx.createGain();
     sortie.gain.value = VOLUME * AMPLI;
@@ -148,8 +138,8 @@ export class Sons {
     for (const n of SIGNAUX[nom].notes) this[n.k](ctx, sortie, t0 + n.t, n);
   }
 
-  // — briques —
   osc(ctx, out, t, f, f2, d, g, type = "sine") {
+    if (this.sec) return;
     const o = ctx.createOscillator(), e = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f, t);
@@ -162,11 +152,31 @@ export class Sons {
     o.stop(t + d + 0.02);
   }
 
-  /** Une source de tampon remplie par fn(temps en s) sur d secondes, filtrée, au gain g. */
-  tampon_(ctx, out, t, d, g, fn, ftype, ff, q) {
+  /** Tampons calculés une fois par contexte, au repos, puis rejoués. */
+  prechauffer() {
+    const notes = Object.values(SIGNAUX).flatMap((x) => x.notes), w = this.win, ctx = this.ctx;
+    const plus = () => { try { w.requestIdleCallback ? w.requestIdleCallback(pas) : w.setTimeout?.(pas, 50); } catch { /* */ } };
+    const pas = (r) => {
+      this.sec = true;
+      try { do { const n = notes.shift(); if (this.ctx !== ctx || !n) return; this[n.k](ctx, null, 0, n); } while (r?.timeRemaining?.() > 8); } catch { /* */ } finally { this.sec = false; }
+      plus();
+    };
+    plus();
+  }
+
+  /** Source de tampon fn(temps en s) sur d s, filtrée, au gain g. */
+  tampon_(ctx, out, t, d, g, fn, ftype, ff, q, k = "") {
     const sr = ctx.sampleRate, len = Math.max(1, Math.floor(sr * d));
-    const b = ctx.createBuffer(1, len, sr), x = b.getChannelData(0);
-    for (let i = 0; i < len; i++) x[i] = fn(i / sr, i, x, sr);
+    const m = this.memo?.ctx === ctx ? this.memo : (this.memo = { ctx, b: new Map() });
+    const cle = `${k};${d},${ftype},${ff},${q}`;
+    let b = m.b.get(cle);
+    if (!b) {
+      b = ctx.createBuffer(1, len, sr);
+      const x = b.getChannelData(0);
+      for (let i = 0; i < len; i++) x[i] = fn(i / sr, i, x, sr);
+      m.b.set(cle, b);
+    }
+    if (this.sec) return;
     const src = ctx.createBufferSource(), e = ctx.createGain();
     src.buffer = b;
     e.gain.value = g;
@@ -188,7 +198,7 @@ export class Sons {
     [[1, 1, 1], [3.9, 0.5, 0.42], [9.2, 0.22, 0.18]].forEach(([m, a, k]) => this.osc(ctx, out, t, f * m, 0, d * k, g * a));
     const bruit = () => Math.random() * 2 - 1;
     this.tampon_(ctx, out, t, 0.012, g * 1.6, (s) => bruit() * Math.exp(-s / 0.003), "bandpass", f * 2, 1.2);
-    this.tampon_(ctx, out, t, d * 0.8, g * 0.9, (s) => bruit() * (0.5 + 0.5 * Math.sin(PI2 * f * s)) ** 4 * Math.exp(-s / (d * 0.25)), "bandpass", 2200, 2.5);
+    this.tampon_(ctx, out, t, d * 0.8, g * 0.9, (s) => bruit() * (0.5 + 0.5 * Math.sin(PI2 * f * s)) ** 4 * Math.exp(-s / (d * 0.25)), "bandpass", 2200, 2.5, f);
   }
 
   /** Kèsè-kèsè : quelques graines contre la calebasse. */
@@ -205,7 +215,7 @@ export class Sons {
       N = N || Math.max(2, Math.round(sr / f));
       const v = i < N ? Math.random() * 2 - 1 : 0.996 * 0.5 * (x[i - N] + x[Math.max(0, i - N - 1)]);
       return i < N ? v * 0.5 + (i ? x[i - 1] * 0.5 : 0) : v * (s > d - 0.03 ? (d - s) / 0.03 : 1);
-    }, "highpass", 180, 0.7);
+    }, "highpass", 180, 0.7, f);
   }
 
   /** Basse de djembé : la peau grave dont la hauteur chute, avec harmoniques médiums. */
