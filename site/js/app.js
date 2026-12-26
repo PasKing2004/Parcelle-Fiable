@@ -944,7 +944,8 @@ export class PageView {
         sum.append(tete, el("strong", "constat-titre", f.title));
         if (bloque) sum.append(el("span", "tampon", M.tampon));
         const src = el("p", "source");
-        src.append(`${M.article} : ${f.article || "—"}`);
+        // Ponctuation de la langue : « Article : … » en français, "Article: …" en anglais.
+        src.append(`${M.article}${L === "en" ? ":" : " :"} ${f.article || "—"}`);
         if (f.source) {
           const a = el("a", "", M.source);
           a.href = f.source;

@@ -772,3 +772,8 @@ test("audit2 3–4–5 : noms d'agents non tronqués, zones tactiles ≥ 44 px, 
   assert.match(css, /#agent-app\.ns-composed-app \[data-ns-slot="chat"\] \{ height: auto; \}/);
   assert.match(css, /#agent-app \.ns-msgs \{ flex: 0 1 auto; min-height: 120px; max-height: min\(620px, 70vh\); \}/);
 });
+
+test("audit2 2 : « Article: » avec la ponctuation anglaise en mode EN", async () => {
+  const appJs = await readFile(path.join(SITE, "js/app.js"), "utf8");
+  assert.match(appJs, /\$\{M\.article\}\$\{L === "en" \? ":" : " :"\}/);
+});
