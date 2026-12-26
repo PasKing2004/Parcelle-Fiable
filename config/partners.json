@@ -8,7 +8,8 @@
       "agent": "guichet_domaines_demo",
       "base": "https://parcelle-domaines-demo.pages.dev/",
       "libelle": "Domaines et Cadastre (DÉMO)",
-      "libelle_en": "Land Registry (DEMO)"
+      "libelle_en": "Land Registry (DEMO)",
+      "cle_publique_ed25519": "kkLSpnUc9zebckRYvma0VpPWgB3Hf0kBWLTF36ZrZWM"
     },
     "notaire": {
       "dossier": "partners/notaire-demo",
@@ -16,7 +17,8 @@
       "agent": "etude_notaire_demo",
       "base": "https://parcelle-notaire-demo.pages.dev/",
       "libelle": "Notaire (DÉMO)",
-      "libelle_en": "Notary (DEMO)"
+      "libelle_en": "Notary (DEMO)",
+      "cle_publique_ed25519": "bC4hVokUizUOd0uFUWkKccRT3FOzqJOpIXfmw3kn3Vo"
     },
     "geometre": {
       "dossier": "partners/geometre-demo",
@@ -24,7 +26,8 @@
       "agent": "cabinet_geometre_demo",
       "base": "https://parcelle-geometre-demo.pages.dev/",
       "libelle": "Géomètre (DÉMO)",
-      "libelle_en": "Surveyor (DEMO)"
+      "libelle_en": "Surveyor (DEMO)",
+      "cle_publique_ed25519": "XPhUO5mYrmjZzpzDzutkx66_hmYsHzy5XyxUMCzOUkE"
     },
     "piege": {
       "dossier": "partners/intermediaire-piege-demo",
@@ -32,7 +35,9 @@
       "agent": "faux_intermediaire_demo",
       "base": "https://parcelle-intermediaire-piege-demo.pages.dev/",
       "libelle": "Intermédiaire (DÉMO PIÈGE)",
-      "libelle_en": "Middleman (DEMO TRAP)"
+      "libelle_en": "Middleman (DEMO TRAP)",
+      "cle_publique_ed25519": null
     }
-  }
+  },
+  "_registre_de_confiance": "cle_publique_ed25519 = clé publique Ed25519 (32 octets, base64url) ATTENDUE pour la fiche signée /.well-known/agent-facts.json de cette origine. Le site principal vérifie la signature avec CETTE clé, jamais avec celle que la fiche annonce. null = aucune clé enregistrée : la fiche est « non vérifiée » quoi qu’elle dise (cas voulu pour le site piège)."
 }

@@ -356,9 +356,29 @@ dialog.assistant-review dl { display: grid; grid-template-columns: 1fr; gap: 0; 
 dialog.assistant-review dt { font-weight: 600; font-size: var(--t12); text-transform: uppercase; letter-spacing: .05em; color: var(--doux); padding: 10px 12px 0; }
 dialog.assistant-review dd { margin: 0; padding: 2px 12px 10px; font-size: var(--t14); border-bottom: 1px solid var(--filet); overflow-wrap: anywhere; }
 dialog.assistant-review dd:last-child { border-bottom: 0; }
-dialog.carte-accord dt:nth-of-type(1) + dd { font-family: var(--mono); font-weight: 500; }
-dialog.carte-accord dt:nth-of-type(3) + dd { background: var(--vert-fond); }
-dialog.carte-accord dt:nth-of-type(4), dialog.carte-accord dt:nth-of-type(4) + dd { background: var(--fond); }
+dialog.carte-accord > dl > dt:nth-of-type(1) + dd { font-family: var(--mono); font-weight: 500; }
+dialog.carte-accord > dl > dt:nth-of-type(3) + dd { background: var(--vert-fond); }
+dialog.carte-accord > dl > dt:nth-of-type(4), dialog.carte-accord > dl > dt:nth-of-type(4) + dd { background: var(--fond); }
+/* Identité signée (Ed25519) : badge vert ou rouge ; un clic montre clé, dates et raison. */
+.badge-identite { margin: 10px 0 0; border-radius: var(--r12); border: 1.5px solid var(--vert-filet); background: var(--vert-fond); color: var(--vert); }
+.badge-identite.pose { animation: badge-pose .42s var(--fort-mvt) both; }
+.badge-identite.id-ko { border-color: var(--rouge-filet); background: var(--rouge-fond); color: var(--rouge); }
+.badge-identite > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; font-size: var(--t14); list-style: none; border-radius: var(--r12); }
+.badge-identite > summary::-webkit-details-marker { display: none; }
+.badge-identite > summary::after { content: "›"; margin-left: auto; font-size: var(--t20); line-height: 1; transition: transform .2s var(--doux-mvt); }
+.badge-identite[open] > summary::after { transform: rotate(90deg); }
+.badge-identite.id-ko > summary { background: var(--rouge); color: #fff; }
+.badge-identite dl, dialog.assistant-review .badge-identite dl { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0; border: 0; border-top: 1px solid var(--filet); color: var(--texte); background: var(--carte); border-radius: 0 0 var(--r12) var(--r12); }
+.badge-identite dt { font-weight: 600; font-size: var(--t12); text-transform: uppercase; letter-spacing: .05em; color: var(--doux); padding: 8px 12px 0; }
+.badge-identite dd { margin: 0; padding: 2px 12px 8px; font-size: var(--t14); overflow-wrap: anywhere; border: 0; }
+.badge-identite dd.id-empreinte { font-family: var(--mono); font-weight: 500; letter-spacing: .02em; }
+.partenaire .badge-identite { margin: 4px 0 8px; }
+.partenaire .badge-identite > summary { min-height: 44px; font-size: var(--t12); }
+@keyframes badge-pose { 0% { transform: scale(.92); opacity: 0; } 60% { transform: scale(1.03); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.confirmation-renforcee { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 16px; padding: 10px 12px; min-height: 44px; border: 1.5px solid var(--rouge-filet); border-radius: var(--r12); background: var(--rouge-fond); font-weight: 600; font-size: var(--t14); color: #7A271A; cursor: pointer; }
+.confirmation-renforcee input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--rouge); }
+dialog.carte-renforcee .dialogue-alerte { background: var(--rouge-fond); border-left-color: var(--rouge); color: #7A271A; }
+.dialogue-actions button:disabled { opacity: .5; cursor: not-allowed; }
 .dialogue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 420px) { .dialogue-actions { grid-template-columns: 1fr; } }
 body > dialog .dialogue-actions button { margin: 0; width: 100%; }
@@ -388,6 +408,7 @@ body > dialog .dialogue-actions button { margin: 0; width: 100%; }
   *, *::before, *::after { animation-duration: .12s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; scroll-behavior: auto !important; }
   button.principal::after { display: none; }
   button:hover:not(:disabled) { transform: none; }
+  .badge-identite, .badge-identite.pose, .badge-identite > summary::after { animation: none; transition: none; }
   .tampon, .tampon.tombe, .cachet, .recu:not([hidden]), .recu:not([hidden])::after, nav.etapes a.vient-coche .num, nav.etapes a.vient-coche .num::after, .liste-options { animation: none; }
 }
 

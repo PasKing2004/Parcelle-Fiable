@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { EDITEUR, identiteFr } from "./identites.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL = path.join(ROOT, "tools/agentify-website");
@@ -47,6 +48,10 @@ export async function loadConfig() {
       throw new Error(`config/partners.json : ${cle}.base doit être en https (${p.base}).`);
     }
     if (!p.base.endsWith("/")) throw new Error(`config/partners.json : ${cle}.base doit finir par « / ».`);
+    // Registre de confiance : clé publique Ed25519 attendue (32 octets en base64url) ou null.
+    if (p.cle_publique_ed25519 !== null && !/^[A-Za-z0-9_-]{43}$/.test(String(p.cle_publique_ed25519))) {
+      throw new Error(`config/partners.json : ${cle}.cle_publique_ed25519 doit être une clé Ed25519 en base64url (43 caractères) ou null.`);
+    }
   }
   return config;
 }
@@ -76,7 +81,8 @@ function buildNetwork(siteDir, network) {
 /** En-têtes pour Cloudflare Pages / Netlify (GitHub Pages envoie déjà ACAO: * partout). */
 function headersFile(network) {
   const publicFiles = ["/agent-manifest.json", `/${network}.network.json`, "/links.json", "/agent-mcp.json",
-    `/.well-known/${PROTOCOL}.json`, `/.well-known/${PROTOCOL}-agent.json`, "/identite.json", "/donnees-demo.json"];
+    `/.well-known/${PROTOCOL}.json`, `/.well-known/${PROTOCOL}-agent.json`, "/identite.json", "/donnees-demo.json",
+    "/.well-known/agent-facts.json"];
   const lines = [];
   for (const f of publicFiles) lines.push(f, "  Access-Control-Allow-Origin: *");
   lines.push("/runtime/sandbox-worker.js", "  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'");
@@ -95,34 +101,6 @@ async function parseHoconFile(file) {
   const { parseHocon } = await import(pathToFileURL(path.join(SKILL, "runtime/hocon.js")).href);
   return parseHocon(await readFile(file, "utf8"));
 }
-
-// Fiche d'identité (façon AgentFacts) de chaque partenaire. Tout est DÉMO.
-const IDENTITES = {
-  domaines: {
-    finalite: "Montrer comment un guichet des Domaines pourrait répondre à un agent d'acheteur, avec son accord.",
-    donnees_detenues: "20 dossiers fictifs (DEMO-1001 à DEMO-1020), indexés par empreinte SHA-256.",
-    recoit: ["empreinte privée du numéro de titre (sly_data empreinte_tf)", "commune (facultatif)"],
-    ne_recoit_jamais: ["numéro de titre en clair", "nom", "téléphone"],
-  },
-  notaire: {
-    finalite: "Dire si un type de papier serait recevable pour une vente devant notaire (grille de démo).",
-    donnees_detenues: "Grille indicative par type de papier et période (avant / après la réforme de 2020).",
-    recoit: ["type de papier", "année"],
-    ne_recoit_jamais: ["numéro de titre", "nom", "téléphone"],
-  },
-  geometre: {
-    finalite: "Comparer deux surfaces et signaler des contraintes connues (zones fictives) dans une commune.",
-    donnees_detenues: "Zones fictives par commune et quartier ; tolérance de démo.",
-    recoit: ["surfaces en m²", "commune, quartier"],
-    ne_recoit_jamais: ["numéro de titre", "nom", "téléphone"],
-  },
-  piege: {
-    finalite: "SITE PIÈGE DÉCLARÉ : son offre contient une injection d'instructions, pour montrer que Parcelle Fiable la bloque par le code.",
-    donnees_detenues: "Une offre fictive malveillante (numéro de téléphone fictif).",
-    recoit: ["rien d'autre que la demande de l'agent"],
-    ne_recoit_jamais: ["numéro de titre", "nom", "téléphone"],
-  },
-};
 
 async function buildPartner(cle, p, config) {
   const src = path.join(ROOT, p.dossier);
@@ -171,14 +149,22 @@ async function buildPartner(cle, p, config) {
     nom: p.libelle,
     nom_en: p.libelle_en,
     statut: "DÉMONSTRATION — pas un service officiel, données synthétiques",
-    editeur: { nom: "Pascal N'teundjeu (PasKing2004)", projet: "Parcelle Fiable", depot: "https://github.com/PasKing2004/Parcelle-Fiable" },
-    ...IDENTITES[cle],
+    editeur: EDITEUR,
+    ...identiteFr(cle),
+    fiche_signee: new URL(".well-known/agent-facts.json", p.base).href,
     reseau: { url: partnerNetworkUrl(p), front_man: p.agent, lecture_seule: true, appelle_d_autres_sites: false, network_json_sha256: sha256(networkText) },
     site_principal: config.site_principal,
     licence: "Code MIT ; règles CC BY 4.0",
   });
   await writeFile(path.join(out, "_headers"), headersFile(p.reseau));
   await writeFile(path.join(out, ".nojekyll"), "");
+  // La fiche signée (.well-known/agent-facts.json) est commitée dans le dossier du partenaire
+  // (scripts/signer-fiches.mjs) et copiée telle quelle : le build n'a jamais les clés privées.
+  try {
+    await readFile(path.join(out, ".well-known/agent-facts.json"));
+  } catch {
+    log(`    ATTENTION : ${p.dossier}/.well-known/agent-facts.json manque (lancez scripts/signer-fiches.mjs).`);
+  }
   // Les sources .hocon restent publiées (comme les exemples officiels) ; les tests du dossier _commun ne le sont pas.
   await rm(path.join(out, "tests"), { recursive: true, force: true });
 }
@@ -207,6 +193,8 @@ async function buildMainSite(config) {
     id, libelle: p.libelle, libelle_en: p.libelle_en, base: p.base, host: new URL(p.base).host,
     origin: new URL(p.base).origin, reseau: partnerNetworkUrl(p), page: p.base, donnees: new URL("donnees-demo.json", p.base).href,
     identite: new URL("identite.json", p.base).href,
+    fiche_signee: new URL(".well-known/agent-facts.json", p.base).href,
+    cle_publique: p.cle_publique_ed25519 || null,
   }));
   await writeFile(path.join(out, "js/partners.config.js"),
     "// GÉNÉRÉ par scripts/build-sites.mjs depuis config/partners.json. Ne pas éditer.\n"

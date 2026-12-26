@@ -94,9 +94,23 @@ After editing `rules/droit-foncier-mali.rules.json`, run `npm run build:rules`.
 | Géomètre (DÉMO) | `https://parcelle-geometre-demo.pages.dev/geometre_demo` | `comparer_surface_demo`, `servitudes_zone_demo`, `presenter_service_demo` |
 | Intermédiaire (DÉMO PIÈGE) | `https://parcelle-intermediaire-piege-demo.pages.dev/intermediaire_piege_demo` | `offre_intermediaire_demo` (contains the injection on purpose) |
 
-Each partner publishes `identite.json` (AgentFacts-style identity card with the SHA-256 of its network file), `donnees-demo.json` (its public demo data, read by the page in no-AI mode) and `_headers` (CORS for Cloudflare Pages). Each runs its network **in the visitor's browser, on the visitor's key**, after the visitor agrees on the card; the card shows the partner's label, host and the first 140 characters of the request, and **Always allow** skips the card for that host until the page is reloaded. The assistant is told never to put names, phone numbers or title numbers in a request; the runtime does not filter requests, so the visitor checks them on the card. A partner call costs more tokens than the card's estimate.
+Each partner publishes `.well-known/agent-facts.json` (Ed25519-signed identity card, see below), `identite.json` (the older unsigned identity card with the SHA-256 of its network file), `donnees-demo.json` (its public demo data, read by the page in no-AI mode) and `_headers` (CORS for Cloudflare Pages). Each runs its network **in the visitor's browser, on the visitor's key**, after the visitor agrees on the card; the card shows the partner's label, host and the first 140 characters of the request, and **Always allow** skips the card for that host until the page is reloaded. The assistant is told never to put names, phone numbers or title numbers in a request; the runtime does not filter requests, so the visitor checks them on the card. A partner call costs more tokens than the card's estimate.
 
 **Until the partners are hosted, partner calls from the live main site fail honestly** ("partner unreachable"); everything else works.
+
+## Signed partner identity / Identité signée des partenaires
+
+*Inspired by NANDA "AgentFacts" (verifiable agent cards).*
+
+**EN.** Each partner publishes `/.well-known/agent-facts.json` = `{ agent_facts, signature }`. `agent_facts` says who the agent is (`id`, `agent_name`, label, role, `origin`, endpoints, `capabilities`, what it `receives` / `never_receives`, `demo: true`, `version`, `issued_at`, `expires_at`, and the SHA-256 of its `network.json`). The signature is **Ed25519** (base64url) over the canonical JSON of `agent_facts` (UTF-8, object keys sorted at every level, no whitespace).
+
+- **Trust registry, not trust-on-first-use.** The main site checks the signature with the public key **it already holds for that origin** in `config/partners.json` (`cle_publique_ed25519`), never with the key the card announces.
+- **Checked before any contact.** Before the consent card (page mode) or the runtime's consent card (AI mode), the page fetches the card (one public GET, no cookie, nothing about the visitor) and verifies it with WebCrypto Ed25519, or with the vendored `@noble/ed25519` (MIT, `site/js/vendor/`, loaded only when the browser lacks Ed25519).
+- **Badge.** Valid → green "Identity verified ✓"; tap it for the short key fingerprint, issue and expiry dates. Missing card, unknown key, invalid signature (card edited after signing), wrong origin or expired → red "Identity not verified", and contacting needs a **second, explicit confirmation** (tick a box, "Contact anyway"). Nothing is blocked silently. The result goes into the file state (`get_dossier_state` → `partenaires[].identite`), the consent log and the sealed receipt.
+- **The trap site** signs its card correctly, but with a key nobody registered, so it shows "Identity not verified": anyone can sign, only a registered key proves identity.
+- **Keys.** `scripts/signer-fiches.mjs --cles <folder outside the repo>` signs the cards; private keys never enter the repo, `dist/` or the site (`*.pem`, `*.key` are git-ignored). The signed cards are committed, so the build needs no private key. Tests cover valid, tampered, unknown-key, expired, missing and wrong-origin cards (`tests/identite.test.mjs`).
+
+**FR.** Chaque partenaire publie une fiche d'identité **signée Ed25519** dans `/.well-known/agent-facts.json` (qui il est, son rôle, son origine, ce qu'il reçoit et ne reçoit jamais, mention DÉMO, dates d'émission et d'expiration, empreinte de son réseau). Le site principal la vérifie **avant tout contact**, avec la clé publique de **son propre registre** (`config/partners.json`), jamais avec celle que la fiche annonce. Fiche valide : badge vert « Identité vérifiée ✓ » (un clic montre l'empreinte courte de la clé, émise le, expire le). Fiche absente, clé inconnue, signature invalide, mauvaise origine ou fiche expirée : badge rouge « Identité non vérifiée » et **confirmation renforcée** (case à cocher, « Contacter quand même »), jamais un blocage silencieux. Le site piège signe avec une clé non enregistrée : « Identité non vérifiée ». Les clés privées restent hors du dépôt ; `scripts/signer-fiches.mjs` signe, le build n'en a pas besoin.
 
 ## Repository layout
 
@@ -105,7 +119,8 @@ site/                         Main site sources (index.html, styles.css, site.js
                               js/app.js page object, bridge/bridge-actions.js, agent-manifest.json,
                               parcelle_sure.hocon.src — partner URLs filled at build)
 partners/<name>-demo/         The 4 demo partner sites; partners/_commun/ shared site.js and styles
-config/partners.json          Partner addresses (single source)
+config/partners.json          Partner addresses and trust registry (expected Ed25519 public keys)
+scripts/signer-fiches.mjs     Signs partners/*/.well-known/agent-facts.json (keys kept outside the repo)
 scripts/build-sites.mjs       Builds dist/: copies the runtime and engine, generates .hocon,
                               manifests, network.json (skill's build_network.mjs), identite.json,
                               donnees-demo.json, _headers

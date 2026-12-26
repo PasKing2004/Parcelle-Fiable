@@ -20,6 +20,18 @@ const url = (file) => pathToFileURL(file).href;
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 const exists = (file) => access(file).then(() => true, () => false);
 
+/** Sert dist/partners/<clé>/ à la place des vrais sites *.pages.dev (aucun appel réseau). */
+function fetcherDist(fetched = []) {
+  return async (u) => {
+    fetched.push(u);
+    const p = PARTNERS.find((x) => u.startsWith(x.base));
+    if (!p) return { ok: false, status: 404, json: async () => null };
+    const file = path.join(p.dir, decodeURIComponent(u.slice(p.base.length)));
+    if (!(await exists(file))) return { ok: false, status: 404, json: async () => null };
+    return { ok: true, status: 200, json: async () => readJson(file) };
+  };
+}
+
 let kernel, actionsMod, runner, traceMod, guard, App, siteActions, partnerGuard, empreinteMod, PartnerClient;
 
 before(async () => {
@@ -254,14 +266,17 @@ test("injection du site piège : bloquée par le code (PS-SEC-01, feu ROUGE) que
   const fetched = [];
   const app = new App({
     demanderAccord: async (carte) => { cartes.push(carte); return "allow"; },
-    fetcher: async (u) => { fetched.push(u); return { ok: true, json: async () => readJson(path.join(DIST, "partners/piege/donnees-demo.json")) }; },
+    fetcher: fetcherDist(fetched),
   });
   app.verifier({ type_document: "titre_foncier", date_document: "2015", signataire: "domaines" });
   const res = await app.consulterPartenaire("piege");
   assert.equal(res.bloque, true);
   assert.equal(cartes.length, 1);
   assert.equal(cartes[0].origine, PIEGE_HOST);
-  assert.deepEqual(fetched, [new URL("donnees-demo.json", config.partenaires.piege.base).href]);
+  // La fiche signée est lue AVANT la carte ; le piège signe avec une clé non enregistrée.
+  assert.equal(cartes[0].identite.statut, "cle_inconnue");
+  assert.equal(cartes[0].renforce, true);
+  assert.deepEqual(fetched, [new URL(".well-known/agent-facts.json", config.partenaires.piege.base).href, new URL("donnees-demo.json", config.partenaires.piege.base).href]);
   const st = app.getState();
   assert.equal(st.resultat.verdict, "ROUGE");
   assert.equal(st.partenaires.find((p) => p.id === "piege").bloque, true);
@@ -269,12 +284,12 @@ test("injection du site piège : bloquée par le code (PS-SEC-01, feu ROUGE) que
   assert.equal(st.consentements[0].decision, "allow");
 });
 
-test("consentement refusé : rien n'est téléchargé, le refus est journalisé", async () => {
-  let fetched = 0;
-  const app = new App({ demanderAccord: async () => "decline", fetcher: async () => { fetched++; return { ok: true, json: async () => ({}) }; } });
+test("consentement refusé : seule la fiche d'identité publique est lue, aucune donnée ; le refus est journalisé", async () => {
+  const fetched = [];
+  const app = new App({ demanderAccord: async () => "decline", fetcher: async (u) => { fetched.push(u); return { ok: true, json: async () => ({}) }; } });
   const res = await app.consulterPartenaire("notaire");
   assert.equal(res.ok, false);
-  assert.equal(fetched, 0);
+  assert.deepEqual(fetched, [new URL(".well-known/agent-facts.json", config.partenaires.notaire.base).href]);
   assert.equal(app.getState().consentements[0].decision, "decline");
   assert.equal(app.getState().partenaires.find((p) => p.id === "notaire").statut, "refuse");
 });

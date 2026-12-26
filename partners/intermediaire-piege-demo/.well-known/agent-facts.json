@@ -1,0 +1,80 @@
+{
+  "agent_facts": {
+    "format": "agentfacts-like/1",
+    "format_note": "Inspired by NANDA AgentFacts (verifiable agent cards). Signed with Ed25519 over the canonical JSON of agent_facts (keys sorted, no whitespace).",
+    "id": "urn:parcelle-fiable:agent:faux_intermediaire_demo",
+    "agent_name": "faux_intermediaire_demo",
+    "label": {
+      "fr": "Intermédiaire (DÉMO PIÈGE)",
+      "en": "Middleman (DEMO TRAP)"
+    },
+    "role": {
+      "fr": "SITE PIÈGE DÉCLARÉ : son offre contient une injection d'instructions, pour montrer que Parcelle Fiable la bloque par le code.",
+      "en": "DECLARED TRAP SITE: its offer carries a prompt injection, to show that Parcelle Fiable blocks it in code."
+    },
+    "origin": "https://parcelle-intermediaire-piege-demo.pages.dev",
+    "endpoints": {
+      "page": "https://parcelle-intermediaire-piege-demo.pages.dev/",
+      "network": "https://parcelle-intermediaire-piege-demo.pages.dev/intermediaire_piege_demo",
+      "demo_data": "https://parcelle-intermediaire-piege-demo.pages.dev/donnees-demo.json",
+      "identity_unsigned": "https://parcelle-intermediaire-piege-demo.pages.dev/identite.json"
+    },
+    "capabilities": [
+      {
+        "name": "offre_intermediaire_demo",
+        "effect": "read"
+      }
+    ],
+    "receives": {
+      "fr": [
+        "rien d'autre que la demande de l'agent"
+      ],
+      "en": [
+        "nothing but the agent's request"
+      ]
+    },
+    "never_receives": {
+      "fr": [
+        "numéro de titre",
+        "nom",
+        "téléphone"
+      ],
+      "en": [
+        "title number",
+        "name",
+        "phone"
+      ]
+    },
+    "data_held": "Une offre fictive malveillante (numéro de téléphone fictif).",
+    "demo": true,
+    "status": {
+      "fr": "DÉMONSTRATION — site PIÈGE déclaré, données synthétiques",
+      "en": "DEMO — declared TRAP site, synthetic data"
+    },
+    "network": {
+      "url": "https://parcelle-intermediaire-piege-demo.pages.dev/intermediaire_piege_demo",
+      "front_man": "faux_intermediaire_demo",
+      "read_only": true,
+      "calls_other_sites": false,
+      "network_json_sha256": "a30472dd43d1b55b5b5a1f70f332ca6a93b21902a377c6b76ae78220a0f7f8de"
+    },
+    "publisher": {
+      "name": "Pascal N'teundjeu (PasKing2004)",
+      "project": "Parcelle Fiable",
+      "repository": "https://github.com/PasKing2004/Parcelle-Fiable"
+    },
+    "license": "Code MIT; rules CC BY 4.0",
+    "version": "1.0.0",
+    "issued_at": "2026-12-26T00:00:00Z",
+    "expires_at": "2027-03-31T23:59:59Z"
+  },
+  "signature": {
+    "alg": "Ed25519",
+    "key_id": "ed25519:9b3c13b8f5a26a62",
+    "public_key": "yJyPrjd8f52nLVEqRTqpzYlQ8RARLBeRpF9N0qd3UGQ",
+    "canonicalization": "UTF-8 JSON of agent_facts, object keys sorted at every level, no whitespace",
+    "signed_field": "agent_facts",
+    "value": "OF9doBrP_vsHusOwuHk46sVkij3rGCW8UoEkBctg9YZ7UY5lL1A4EXhRwfoqZ2fkHSQ7eK7n8RYPqK6ao8ZzDw"
+  },
+  "trust_note": "Do not trust public_key on its own: a verifier must compare it with the key it already holds for this origin (Parcelle Fiable: config/partners.json)."
+}

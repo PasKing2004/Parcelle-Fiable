@@ -1,0 +1,86 @@
+{
+  "agent_facts": {
+    "format": "agentfacts-like/1",
+    "format_note": "Inspired by NANDA AgentFacts (verifiable agent cards). Signed with Ed25519 over the canonical JSON of agent_facts (keys sorted, no whitespace).",
+    "id": "urn:parcelle-fiable:agent:guichet_domaines_demo",
+    "agent_name": "guichet_domaines_demo",
+    "label": {
+      "fr": "Domaines et Cadastre (DÉMO)",
+      "en": "Land Registry (DEMO)"
+    },
+    "role": {
+      "fr": "Montrer comment un guichet des Domaines pourrait répondre à un agent d'acheteur, avec son accord.",
+      "en": "Show how a Land Registry desk could answer a buyer's agent, with the buyer's consent."
+    },
+    "origin": "https://parcelle-domaines-demo.pages.dev",
+    "endpoints": {
+      "page": "https://parcelle-domaines-demo.pages.dev/",
+      "network": "https://parcelle-domaines-demo.pages.dev/domaines_cadastre_demo",
+      "demo_data": "https://parcelle-domaines-demo.pages.dev/donnees-demo.json",
+      "identity_unsigned": "https://parcelle-domaines-demo.pages.dev/identite.json"
+    },
+    "capabilities": [
+      {
+        "name": "presenter_service_demo",
+        "effect": "read"
+      },
+      {
+        "name": "consulter_registre_demo",
+        "effect": "read"
+      }
+    ],
+    "receives": {
+      "fr": [
+        "empreinte privée du numéro de titre (sly_data empreinte_tf)",
+        "commune (facultatif)"
+      ],
+      "en": [
+        "private fingerprint of the title number (sly_data empreinte_tf)",
+        "commune (optional)"
+      ]
+    },
+    "never_receives": {
+      "fr": [
+        "numéro de titre en clair",
+        "nom",
+        "téléphone"
+      ],
+      "en": [
+        "title number in clear",
+        "name",
+        "phone"
+      ]
+    },
+    "data_held": "20 dossiers fictifs (DEMO-1001 à DEMO-1020), indexés par empreinte SHA-256.",
+    "demo": true,
+    "status": {
+      "fr": "DÉMONSTRATION — pas un service officiel, données synthétiques",
+      "en": "DEMO — not an official service, synthetic data"
+    },
+    "network": {
+      "url": "https://parcelle-domaines-demo.pages.dev/domaines_cadastre_demo",
+      "front_man": "guichet_domaines_demo",
+      "read_only": true,
+      "calls_other_sites": false,
+      "network_json_sha256": "a1b188c550648207da5121bd478d1a7447af3a081d61b927e4224f7044066e49"
+    },
+    "publisher": {
+      "name": "Pascal N'teundjeu (PasKing2004)",
+      "project": "Parcelle Fiable",
+      "repository": "https://github.com/PasKing2004/Parcelle-Fiable"
+    },
+    "license": "Code MIT; rules CC BY 4.0",
+    "version": "1.0.0",
+    "issued_at": "2026-12-26T00:00:00Z",
+    "expires_at": "2027-03-31T23:59:59Z"
+  },
+  "signature": {
+    "alg": "Ed25519",
+    "key_id": "ed25519:7baf1a22e133dc5f",
+    "public_key": "kkLSpnUc9zebckRYvma0VpPWgB3Hf0kBWLTF36ZrZWM",
+    "canonicalization": "UTF-8 JSON of agent_facts, object keys sorted at every level, no whitespace",
+    "signed_field": "agent_facts",
+    "value": "_zRsA1XC_G3T919k8xPYQr961AAFrppJ0x5cjhQj6y4CxFaHHtIeACQsoYnb1CjMLs7dFAZoPdczFVOUVG6IBQ"
+  },
+  "trust_note": "Do not trust public_key on its own: a verifier must compare it with the key it already holds for this origin (Parcelle Fiable: config/partners.json)."
+}

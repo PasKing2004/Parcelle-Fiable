@@ -1,2 +1,7 @@
 dist/
 node_modules/
+# Clés privées des partenaires : JAMAIS dans le dépôt (scripts/signer-fiches.mjs les lit hors dépôt).
+/workspace/work/i02/cles_partenaires/
+cles_partenaires/
+*.pem
+*.key

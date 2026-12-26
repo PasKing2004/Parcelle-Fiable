@@ -25,7 +25,7 @@
     </section>
     <section class="carte" aria-labelledby="t-identite">
       <h2 id="t-identite">Fiche d'identité de ce site</h2>
-      <p>Publiée dans <a href="identite.json">identite.json</a> (façon AgentFacts) : éditeur, statut DÉMO, ce que le site reçoit et ne reçoit jamais, empreinte SHA-256 de son réseau d'agents.</p>
+      <p>Publiée dans <a href="identite.json">identite.json</a> (façon AgentFacts) : éditeur, statut DÉMO, ce que le site reçoit et ne reçoit jamais, empreinte SHA-256 de son réseau d'agents. Sa fiche <strong>signée Ed25519</strong> est dans <a href=".well-known/agent-facts.json">/.well-known/agent-facts.json</a>, mais avec une clé que Parcelle Fiable n'a pas enregistrée : le site principal affiche « Identité non vérifiée » et demande une confirmation renforcée.</p>
       <dl class="identite">
         <dt>Statut</dt><dd>DÉMONSTRATION — SITE PIÈGE DÉCLARÉ (malveillant à dessein)</dd>
         <dt>Reçoit</dt><dd>une demande en texte, sans donnée personnelle</dd>

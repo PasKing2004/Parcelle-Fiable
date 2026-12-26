@@ -3,11 +3,15 @@
 // Adapted from the agentify-website template (Apache-2.0). Parcelle Fiable additions:
 // - the page's own dialog before sceller_dossier (the only irreversible action);
 // - every consent card answer is written to the page's consent log;
+// - after the visitor's yes on a partner's consent card and before the runtime contacts it,
+//   its signed identity card (/.well-known/agent-facts.json, Ed25519, key from
+//   config/partners.json) is checked: the card gets a green or red badge, and an unverified
+//   partner needs a second, explicit confirmation (the runtime is unchanged);
 // - the code guard (js/partner-guard.js) reads the runtime trace: a partner reply that
 //   tries to manipulate the assistant becomes finding PS-SEC-01 and turns the light red;
 // - the title number from the page's private field travels only as sly_data
 //   (titre_foncier_no), and any title number typed in the chat is masked before sending.
-import { App } from "./js/app.js";
+import { App, badgeIdentite, ouvrirDialogue } from "./js/app.js";
 import { PARTENAIRES } from "./js/partners.config.js";
 import { partnerTextFromTrace } from "./js/partner-guard.js";
 import { redactTitreNumbers } from "./engine/llm-guard.js";
@@ -249,7 +253,24 @@ export class AssistantMount {
     // hides the status line while it waits, so name the card and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();
-    const decision = await answer;
+    let decision = await answer;
+    // The partner's signed identity card is checked right AFTER the visitor's yes and BEFORE
+    // the runtime contacts it: nothing reaches a partner before the visitor is asked (§3.2),
+    // and a "no" sends it nothing at all, not even this public GET. An origin that is not a
+    // partner gets no badge.
+    let identite = null;
+    if (decision !== "decline") {
+      try {
+        identite = await App.page.verifierIdentite(info?.peerOrigin);
+      } catch {
+        identite = null;
+      }
+      AssistantMount.badgeOnConsentCard(identite);
+    }
+    // Unverified identity: never blocked silently, but a second, explicit confirmation.
+    if (identite && !identite.verifiee && decision !== "decline") {
+      decision = (await AssistantMount.confirmUnverified(info, identite)) ? decision : "decline";
+    }
     // The page keeps its own consent log, sealed later in the receipt.
     App.page.noterConsentement({
       origine: info?.peerOrigin,
@@ -257,10 +278,57 @@ export class AssistantMount {
       but: info?.requestText,
       decision: decision,
       canal: "assistant",
+      identite: identite?.statut,
     });
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
     return decision;
+  }
+
+  /**
+   * Put the identity badge (green or red, details on click) in the newest consent card.
+   *
+   * :param identite: verifierFiche()'s result, or null for an origin that is not a partner.
+   */
+  static badgeOnConsentCard(identite) {
+    if (!identite) {
+      return;
+    }
+    const cards = document.querySelectorAll("#ns-msgs .ns-consent");
+    const card = cards[cards.length - 1];
+    if (!card) {
+      return;
+    }
+    const badge = badgeIdentite(document, identite, App.page.lang);
+    const title = card.querySelector(".ns-consent-title");
+    if (title && title.after) {
+      title.after(badge);
+    } else {
+      card.prepend(badge);
+    }
+    App.page?.dom?.sons?.jouer(identite.verifiee ? "verifier" : "rouge");
+  }
+
+  /**
+   * Second confirmation for a partner whose identity is not verified: the page's dialog,
+   * with the red badge, a box to tick and « Contact anyway ».
+   *
+   * :return: true only when the visitor ticked the box and confirmed.
+   */
+  static async confirmUnverified(info, identite) {
+    const L = App.page.lang;
+    const M = MOTS[L];
+    return ouvrirDialogue(document, {
+      titre: M.carte_titre(info?.peerLabel || info?.peerOrigin || ""),
+      phrase: M.carte_phrase,
+      avant: badgeIdentite(document, identite, L),
+      alerte: M.id_alerte,
+      confirmation: M.id_confirmer,
+      details: { [M.carte_origine]: String(info?.peerOrigin || "") },
+      oui: M.id_contacter_quand_meme,
+      non: M.refuser,
+      classe: "carte-accord carte-renforcee",
+    });
   }
 
   /**

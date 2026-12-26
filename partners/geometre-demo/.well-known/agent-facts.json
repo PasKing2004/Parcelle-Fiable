@@ -1,0 +1,90 @@
+{
+  "agent_facts": {
+    "format": "agentfacts-like/1",
+    "format_note": "Inspired by NANDA AgentFacts (verifiable agent cards). Signed with Ed25519 over the canonical JSON of agent_facts (keys sorted, no whitespace).",
+    "id": "urn:parcelle-fiable:agent:cabinet_geometre_demo",
+    "agent_name": "cabinet_geometre_demo",
+    "label": {
+      "fr": "Géomètre (DÉMO)",
+      "en": "Surveyor (DEMO)"
+    },
+    "role": {
+      "fr": "Comparer deux surfaces et signaler des contraintes connues (zones fictives) dans une commune.",
+      "en": "Compare two areas and flag known constraints (fictitious zones) in a commune."
+    },
+    "origin": "https://parcelle-geometre-demo.pages.dev",
+    "endpoints": {
+      "page": "https://parcelle-geometre-demo.pages.dev/",
+      "network": "https://parcelle-geometre-demo.pages.dev/geometre_demo",
+      "demo_data": "https://parcelle-geometre-demo.pages.dev/donnees-demo.json",
+      "identity_unsigned": "https://parcelle-geometre-demo.pages.dev/identite.json"
+    },
+    "capabilities": [
+      {
+        "name": "presenter_service_demo",
+        "effect": "read"
+      },
+      {
+        "name": "comparer_surface_demo",
+        "effect": "read"
+      },
+      {
+        "name": "servitudes_zone_demo",
+        "effect": "read"
+      }
+    ],
+    "receives": {
+      "fr": [
+        "surfaces en m²",
+        "commune, quartier"
+      ],
+      "en": [
+        "areas in m²",
+        "commune, neighbourhood"
+      ]
+    },
+    "never_receives": {
+      "fr": [
+        "numéro de titre",
+        "nom",
+        "téléphone"
+      ],
+      "en": [
+        "title number",
+        "name",
+        "phone"
+      ]
+    },
+    "data_held": "Zones fictives par commune et quartier ; tolérance de démo.",
+    "demo": true,
+    "status": {
+      "fr": "DÉMONSTRATION — pas un service officiel, données synthétiques",
+      "en": "DEMO — not an official service, synthetic data"
+    },
+    "network": {
+      "url": "https://parcelle-geometre-demo.pages.dev/geometre_demo",
+      "front_man": "cabinet_geometre_demo",
+      "read_only": true,
+      "calls_other_sites": false,
+      "network_json_sha256": "0512fbd99e6b28de7566f8487b38f323bef3bb7721bc12d7940ccfdafa485c05"
+    },
+    "publisher": {
+      "name": "Pascal N'teundjeu (PasKing2004)",
+      "project": "Parcelle Fiable",
+      "repository": "https://github.com/PasKing2004/Parcelle-Fiable"
+    },
+    "license": "Code MIT; rules CC BY 4.0",
+    "version": "1.0.0",
+    "issued_at": "2026-12-26T00:00:00Z",
+    "expires_at": "2027-03-31T23:59:59Z"
+  },
+  "signature": {
+    "alg": "Ed25519",
+    "key_id": "ed25519:c33e315e4a91afdb",
+    "public_key": "XPhUO5mYrmjZzpzDzutkx66_hmYsHzy5XyxUMCzOUkE",
+    "canonicalization": "UTF-8 JSON of agent_facts, object keys sorted at every level, no whitespace",
+    "signed_field": "agent_facts",
+    "value": "gtMWuopEC5A3QyEZmcVlcJ4EDMG9UQykW3TkproMaKZODO0euZ_hQs3oKDKJXu-R3oHjeFAj_02BBQTYu-1hBw"
+  },
+  "trust_note": "Do not trust public_key on its own: a verifier must compare it with the key it already holds for this origin (Parcelle Fiable: config/partners.json)."
+}

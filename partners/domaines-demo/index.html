@@ -32,7 +32,7 @@
     </section>
     <section class="carte" aria-labelledby="t-identite">
       <h2 id="t-identite">Fiche d'identité de ce site</h2>
-      <p>Publiée dans <a href="identite.json">identite.json</a> (façon AgentFacts) : éditeur, statut DÉMO, ce que le site reçoit et ne reçoit jamais, empreinte SHA-256 de son réseau d'agents.</p>
+      <p>Publiée dans <a href="identite.json">identite.json</a> (façon AgentFacts) : éditeur, statut DÉMO, ce que le site reçoit et ne reçoit jamais, empreinte SHA-256 de son réseau d'agents. Sa fiche <strong>signée Ed25519</strong> (façon AgentFacts) est dans <a href=".well-known/agent-facts.json">/.well-known/agent-facts.json</a> : Parcelle Fiable la vérifie avec la clé de son propre registre avant tout contact.</p>
       <dl class="identite">
         <dt>Statut</dt><dd>DÉMONSTRATION — pas un service officiel</dd>
         <dt>Reçoit</dt><dd>une empreinte privée du numéro de titre (jamais le numéro) et, au besoin, la commune</dd>

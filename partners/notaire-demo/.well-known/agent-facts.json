@@ -1,0 +1,86 @@
+{
+  "agent_facts": {
+    "format": "agentfacts-like/1",
+    "format_note": "Inspired by NANDA AgentFacts (verifiable agent cards). Signed with Ed25519 over the canonical JSON of agent_facts (keys sorted, no whitespace).",
+    "id": "urn:parcelle-fiable:agent:etude_notaire_demo",
+    "agent_name": "etude_notaire_demo",
+    "label": {
+      "fr": "Notaire (DÉMO)",
+      "en": "Notary (DEMO)"
+    },
+    "role": {
+      "fr": "Dire si un type de papier serait recevable pour une vente devant notaire (grille de démo).",
+      "en": "Say whether a paper type would be accepted for a sale before a notary (demo grid)."
+    },
+    "origin": "https://parcelle-notaire-demo.pages.dev",
+    "endpoints": {
+      "page": "https://parcelle-notaire-demo.pages.dev/",
+      "network": "https://parcelle-notaire-demo.pages.dev/notaire_demo",
+      "demo_data": "https://parcelle-notaire-demo.pages.dev/donnees-demo.json",
+      "identity_unsigned": "https://parcelle-notaire-demo.pages.dev/identite.json"
+    },
+    "capabilities": [
+      {
+        "name": "presenter_service_demo",
+        "effect": "read"
+      },
+      {
+        "name": "verifier_acte_demo",
+        "effect": "read"
+      }
+    ],
+    "receives": {
+      "fr": [
+        "type de papier",
+        "année"
+      ],
+      "en": [
+        "paper type",
+        "year"
+      ]
+    },
+    "never_receives": {
+      "fr": [
+        "numéro de titre",
+        "nom",
+        "téléphone"
+      ],
+      "en": [
+        "title number",
+        "name",
+        "phone"
+      ]
+    },
+    "data_held": "Grille indicative par type de papier et période (avant / après la réforme de 2020).",
+    "demo": true,
+    "status": {
+      "fr": "DÉMONSTRATION — pas un service officiel, données synthétiques",
+      "en": "DEMO — not an official service, synthetic data"
+    },
+    "network": {
+      "url": "https://parcelle-notaire-demo.pages.dev/notaire_demo",
+      "front_man": "etude_notaire_demo",
+      "read_only": true,
+      "calls_other_sites": false,
+      "network_json_sha256": "d98d404288a650f0c1c60bfeb3df3606c77ea4fbc8d0909a668c00809a15c3f7"
+    },
+    "publisher": {
+      "name": "Pascal N'teundjeu (PasKing2004)",
+      "project": "Parcelle Fiable",
+      "repository": "https://github.com/PasKing2004/Parcelle-Fiable"
+    },
+    "license": "Code MIT; rules CC BY 4.0",
+    "version": "1.0.0",
+    "issued_at": "2026-12-26T00:00:00Z",
+    "expires_at": "2027-03-31T23:59:59Z"
+  },
+  "signature": {
+    "alg": "Ed25519",
+    "key_id": "ed25519:cb5ef29ad8bbe1f5",
+    "public_key": "bC4hVokUizUOd0uFUWkKccRT3FOzqJOpIXfmw3kn3Vo",
+    "canonicalization": "UTF-8 JSON of agent_facts, object keys sorted at every level, no whitespace",
+    "signed_field": "agent_facts",
+    "value": "pxWldlWGvAwItbC7049vUIH3LPEsxbXFhf67oUGiF73Gizl6P14otJjJYAZRNsPKJZEVRm-RHxBzR4RngvNMAQ"
+  },
+  "trust_note": "Do not trust public_key on its own: a verifier must compare it with the key it already holds for this origin (Parcelle Fiable: config/partners.json)."
+}

@@ -14,6 +14,7 @@ import { mergeLlmOpinion, applyPartnerReply, raiseOnly, screenUntrustedText, red
 import { empreinteTf, sha256Hex } from "./empreinte.js";
 import { PARTENAIRES, SITE_PRINCIPAL } from "./partners.config.js";
 import { PartnerClient } from "./partner-client.js";
+import { lireEtVerifierFiche } from "./identite-signee.js";
 import { TEXTES, MOTS } from "./i18n.js";
 import { ListeSelect } from "./liste-select.js";
 import { Sons, signalCoche } from "./sons.js";
@@ -67,6 +68,7 @@ export class App {
     this.avis = { avocat_vendeur: null, enqueteur: null };
     this.partenaires = Object.fromEntries(PARTENAIRES.map((p) => [p.id, { statut: "non_contacte", texte: "", alerte: false, bloque: false, heure: null }]));
     this.consentements = [];
+    this.identites = {}; // fiche signée de chaque partenaire, vérifiée avant sa carte d'accord
     this.coches = new Set(); // points de la liste « Avant de payer » cochés par le visiteur
     this.recu = null;
     this.chrono = null; // durées réelles mesurées pendant la vérification (frise de la page)
@@ -103,7 +105,7 @@ export class App {
         non_indiques: this.nonIndiques().map((x) => x.champ),
       } : null,
       debat: this.debat(),
-      partenaires: PARTENAIRES.map((p) => ({ id: p.id, nom: this.lang === "en" ? p.libelle_en : p.libelle, page: p.page, fiche_identite: p.identite, ...this.partenaires[p.id] })),
+      partenaires: PARTENAIRES.map((p) => ({ id: p.id, nom: this.lang === "en" ? p.libelle_en : p.libelle, page: p.page, fiche_identite: p.identite, fiche_signee: p.fiche_signee, ...this.partenaires[p.id], identite: this.resumeIdentite(p.id) })),
       consentements: this.consentements.map((c) => ({ ...c })),
       recu: this.recu ? { sha256: this.recu.sha256, horodatage: this.recu.horodatage } : null,
       liens: { site: SITE_PRINCIPAL, regles: "https://github.com/PasKing2004/Parcelle-Fiable/tree/main/rules" },
@@ -357,8 +359,29 @@ export class App {
     return { ok: true, role, dissident: this.debat().dissident === role };
   }
 
+  /** Résumé de la fiche signée d'un partenaire (état du dossier, reçu), ou null. */
+  resumeIdentite(id) {
+    const r = this.identites[id];
+    if (!r) return null;
+    return { statut: r.statut, verifiee: r.verifiee, empreinte_cle: r.empreinte || r.empreinte_annoncee || null, emise_le: r.emise_le || null, expire_le: r.expire_le || null, verifie_a: r.verifie_a || null };
+  }
+
+  /**
+   * Lit et vérifie la fiche signée (/.well-known/agent-facts.json) d'un partenaire avec la clé
+   * du registre (config/partners.json). Une requête GET publique, sans cookie : rien ne part.
+   */
+  async verifierIdentite(id) {
+    const p = PARTENAIRES.find((x) => x.id === id || x.host === id || x.origin === id);
+    if (!p) return null;
+    const r = await lireEtVerifierFiche(p, this.fetcher);
+    this.identites[p.id] = r;
+    this.version++;
+    this.rendre();
+    return r;
+  }
+
   /** Journal des accords (cartes de consentement de la page et du runtime). */
-  noterConsentement({ origine, libelle, but, decision, canal = "page" } = {}) {
+  noterConsentement({ origine, libelle, but, decision, canal = "page", identite = null } = {}) {
     const entree = {
       heure: new Date().toISOString(),
       origine: String(origine || "").slice(0, 120),
@@ -367,6 +390,7 @@ export class App {
       decision: ["allow", "always", "decline"].includes(decision) ? decision : "decline",
       canal: canal === "assistant" ? "assistant" : "page",
     };
+    if (identite) entree.identite = String(identite).slice(0, 40);
     if (this.recu) return { ok: false, reason: "Dossier scellé." };
     this.consentements.push(entree);
     const p = PARTENAIRES.find((x) => x.host === entree.origine || x.origin === entree.origine);
@@ -437,17 +461,22 @@ export class App {
       this.rendre();
       return { ok: false, reason: etat0.texte, sans_numero: true };
     }
-    const carte = PartnerClient.carte(p, this.lang);
     this.enAttente = p.id;
     this.rendre();
     let decision;
+    let carte;
     try {
+      // AVANT la carte d'accord : la fiche signée du partenaire est vérifiée (clé du registre).
+      // Non vérifiée → la carte le dit en rouge et demande une confirmation renforcée.
+      const identite = await this.verifierIdentite(p.id);
+      if (perime()) return ignoree();
+      carte = { ...PartnerClient.carte(p, this.lang), identite, renforce: !identite?.verifiee };
       decision = this.demanderAccord ? await this.demanderAccord(carte) : "decline";
     } finally {
       if (!perime() && this.enAttente === p.id) this.enAttente = null;
     }
     if (perime()) return ignoree();
-    this.noterConsentement({ origine: p.host, libelle: this.lang === "en" ? p.libelle_en : p.libelle, but: carte.but, decision, canal: "page" });
+    this.noterConsentement({ origine: p.host, libelle: this.lang === "en" ? p.libelle_en : p.libelle, but: carte.but, decision, canal: "page", identite: carte.identite?.statut });
     if (decision === "decline") return { ok: false, reason: "Le visiteur a refusé : rien n'a été envoyé." };
     const etat = this.partenaires[p.id];
     let data;
@@ -520,7 +549,7 @@ export class App {
       a_faire_faits: this.avancement().textes_faits,
       audit: r.audit || [],
       debat: this.debat(),
-      partenaires: PARTENAIRES.map((p) => ({ id: p.id, origine: p.host, statut: this.partenaires[p.id].statut, bloque: this.partenaires[p.id].bloque })),
+      partenaires: PARTENAIRES.map((p) => ({ id: p.id, origine: p.host, statut: this.partenaires[p.id].statut, bloque: this.partenaires[p.id].bloque, identite: this.identites[p.id]?.statut || null })),
       consentements,
       chaine_consentements: chaine,
       avertissement: RULESET.disclaimer[this.lang],
@@ -548,6 +577,7 @@ export class App {
     this.avis = { avocat_vendeur: null, enqueteur: null };
     for (const id of Object.keys(this.partenaires)) this.partenaires[id] = { statut: "non_contacte", texte: "", alerte: false, bloque: false, heure: null };
     this.consentements = [];
+    this.identites = {};
     this.coches = new Set();
     this.recu = null;
     this.chrono = null;
@@ -640,6 +670,7 @@ export class PageView {
     // L'identité sonore (js/sons.js) : jamais sans un geste réel de la personne.
     this.sons = new Sons({ win: doc.defaultView || globalThis });
     this.tamponsVus = new Set(); // partenaires dont le tampon BLOQUÉ est déjà tombé
+    this.badgesVus = new Set(); // badges d'identité déjà posés (animation jouée une fois)
     this.etapesCochees = new Set();
   }
 
@@ -1254,6 +1285,14 @@ export class PageView {
         if (!avant && app.partenaires[p.id]?.bloque) this.sons.jouer("bloque");
       });
       card.append(tete, role, meta);
+      // Fiche signée vérifiée avant la carte d'accord : le badge reste sur la carte.
+      if (app.identites[p.id]) {
+        // L'animation de pose ne joue qu'une fois par résultat (la carte est reconstruite souvent).
+        const cleBadge = `${p.id}:${app.identites[p.id].statut}:${app.identites[p.id].verifie_a}`;
+        const pose = !this.badgesVus.has(cleBadge);
+        this.badgesVus.add(cleBadge);
+        card.append(badgeIdentite(d, app.identites[p.id], L, { court: true, pose }));
+      }
       if (dom) {
         const note = el("p", "reponse reponse-alerte", dom.raison === "sans_titre" ? M.domaines_court_sans_titre : M.domaines_court_sans_numero);
         note.id = `p-note-${p.id}`;
@@ -1410,7 +1449,7 @@ export class PageView {
 }
 
 /** Petit dialogue de confirmation de la page (consentement ou scellage). */
-export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}, oui, non, classe = "" }) {
+export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}, oui, non, classe = "", avant = null, confirmation = null }) {
   return new Promise((resolve) => {
     const dialog = doc.createElement("dialog");
     dialog.className = `assistant-review ${classe}`.trim();
@@ -1423,6 +1462,8 @@ export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}
     const p = doc.createElement("p");
     p.textContent = phrase;
     dialog.append(h, p);
+    // Un élément propre à la carte (ex. le badge d'identité), juste sous la phrase.
+    if (avant) dialog.append(avant);
     if (alerte) {
       const a = doc.createElement("p");
       a.className = "dialogue-alerte";
@@ -1450,6 +1491,19 @@ export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}
       if (sons?.geste(e) && classe.includes("carte-accord")) sons.jouer("accord");
       dialog.close("confirm");
     });
+    // Confirmation renforcée : « Autoriser » reste grisé tant que la case n'est pas cochée.
+    if (confirmation) {
+      const lab = doc.createElement("label");
+      lab.className = "confirmation-renforcee";
+      const box = doc.createElement("input");
+      box.type = "checkbox";
+      box.addEventListener("change", () => { bOui.disabled = !box.checked; });
+      const t = doc.createElement("span");
+      t.textContent = confirmation;
+      lab.append(box, t);
+      dialog.append(lab);
+      bOui.disabled = true;
+    }
     const bNon = doc.createElement("button");
     bNon.className = "assistant-decline secondaire";
     bNon.textContent = non;
@@ -1462,16 +1516,64 @@ export function ouvrirDialogue(doc, { titre, phrase, alerte = null, details = {}
   });
 }
 
+/** Date courte lisible (« 31 mars 2027 » / « 31 March 2027 »), ou « — ». */
+export function dateCourte(iso, lang = "fr") {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(d);
+}
+
+/**
+ * Badge d'identité d'un partenaire : « Identité vérifiée ✓ » (vert) ou « Identité non
+ * vérifiée » (rouge). Un <details> : un clic (ou Entrée) montre l'empreinte courte de la clé,
+ * les dates et la raison.
+ * :param r: résultat de verifierFiche(). :param court: libellé court (carte du partenaire).
+ */
+export function badgeIdentite(doc, r, lang = "fr", { court = false, pose = true } = {}) {
+  const M = MOTS[lang === "en" ? "en" : "fr"];
+  const ok = Boolean(r?.verifiee);
+  const det = doc.createElement("details");
+  det.className = `badge-identite ${ok ? "id-ok" : "id-ko"}${pose ? " pose" : ""}`;
+  const sum = doc.createElement("summary");
+  sum.textContent = court ? (ok ? M.id_court_ok : M.id_court_ko) : (ok ? M.id_ok : M.id_ko);
+  det.append(sum);
+  const dl = doc.createElement("dl");
+  const ligne = (k, v, cls = "") => {
+    const dt = doc.createElement("dt");
+    dt.textContent = k;
+    const dd = doc.createElement("dd");
+    if (cls) dd.className = cls;
+    dd.textContent = v;
+    dl.append(dt, dd);
+  };
+  const cle = r?.empreinte || r?.empreinte_annoncee;
+  if (cle) ligne(M.id_cle, cle, "id-empreinte");
+  if (r?.emise_le) ligne(M.id_emise, dateCourte(r.emise_le, lang));
+  if (r?.expire_le) ligne(M.id_expire, dateCourte(r.expire_le, lang));
+  if (ok && r.methode) ligne(M.id_methode, M.id_methodes[r.methode] || r.methode);
+  ligne(M.id_raison, M.id_raisons[r?.statut] || M.id_raisons.absente);
+  det.append(dl);
+  return det;
+}
+
 /** Carte de consentement de la page (mode sans IA). */
 async function demanderAccordPage(carte) {
-  const M = MOTS[App.page.lang];
+  const L = App.page.lang;
+  const M = MOTS[L];
+  const ok_id = Boolean(carte.identite?.verifiee);
+  // Le badge pose son signal (balafon léger si vérifiée, balafon qui descend sinon) :
+  // jamais sans le geste réel qui a ouvert la carte (règle de js/sons.js).
+  App.page?.dom?.sons?.jouer(ok_id ? "verifier" : "rouge");
   const ok = await ouvrirDialogue(document, {
     titre: carte.titre,
     phrase: M.carte_phrase,
+    avant: badgeIdentite(document, carte.identite, L),
+    alerte: carte.renforce ? M.id_alerte : null,
+    confirmation: carte.renforce ? M.id_confirmer : null,
     details: { [M.carte_origine]: carte.origine, [M.carte_but]: carte.but, [M.carte_envoye]: carte.envoye, [M.carte_ne_part_pas]: M.ne_part_pas },
-    oui: M.autoriser,
+    oui: carte.renforce ? M.id_contacter_quand_meme : M.autoriser,
     non: M.refuser,
-    classe: "carte-accord",
+    classe: `carte-accord${carte.renforce ? " carte-renforcee" : ""}`,
   });
   return ok ? "allow" : "decline";
 }
